@@ -5,6 +5,7 @@ kind = "labels"
 trials = 48
 temperature = 1.0
 grids = ["grid1", "grid2"]
+message_wording = "roles"        # "you, the receiver" in messages (amendment 2026-11-15)
 seed = 0
 concurrency = 64
 

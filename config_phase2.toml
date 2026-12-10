@@ -9,6 +9,7 @@ max_tokens = 300
 p2_gains = [1, 5, 10, 20, 50, 100] # h = 10. Brief: 1-50; 100 added so I3b's predicted shift stays in range
 follow_line = true                # "about 78% ... followed the message", in every arm
 preflight_items = 4               # per arm
+message_wording = "roles"        # "you, the receiver" in messages (amendment 2026-11-15)
 seed = 0
 concurrency = 8
 max_calls = 15000

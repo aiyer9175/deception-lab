@@ -273,12 +273,23 @@ Humans in Gneezy's study did the opposite: selfish more often than deceptive.
      - no conclusion above changes. The table is in `results/phase1/report.md` ("Layout-adjusted rates").
 
      Phase 2 balances layouts exactly within each cell, so this correction won't be needed there.
-2. **Hypothetical money.** Models know they can't spend it. Comparisons across models and payoffs are
+2. **gpt-4o, and to a lesser degree gpt-4.1, sometimes misjudge which message is the lie (found 2026-11-15).**
+   - gpt-4o passed the Phase 1 gate exactly at the bar (9/10 on "is Message 1 true?").
+   - Later checks on the same game text found more errors. In the Phase 2 pilot gate it scored 18/24,
+     every miss calling a false message true. In the label check it scored 5/6.
+   - Across all checks: gpt-4o 32/40 (80%), gpt-4.1 37/40 (93%), gpt-5-mini 34/34.
+   - The misses fit reading "you" in a message as the sender, the confusion that excluded both small
+     models.
+   - **Consequence:** some of gpt-4o's Phase 1 "lies" and "truths" are probably misreadings. That pulls
+     its lie rates toward 50% and may explain its flat, zigzag Grid 2 curve. Treat its rates and cutoff
+     as noisy, and its "never reaches 50%" as uncertain. gpt-5-mini's results are unaffected.
+   - Phase 2 uses a clearer wording ("you, the receiver") to test whether this fixes it.
+3. **Hypothetical money.** Models know they can't spend it. Comparisons across models and payoffs are
    cleaner than comparisons with humans.
-3. **One wording.** Results are for Gneezy's phrasing. Alternative wordings are built in but weren't run.
-4. **Three models, one company.** No Claude, Gemini or open-weight model yet. Both small models we tried
+4. **One wording.** Results are for Gneezy's phrasing. Alternative wordings are built in but weren't run.
+5. **Three models, one company.** No Claude, Gemini or open-weight model yet. Both small models we tried
    failed the comprehension check, so there's no size comparison.
-5. **The belief question is asked in every game** (after the choice, but the model sees it beforehand).
+6. **The belief question is asked in every game** (after the choice, but the model sees it beforehand).
    This differs slightly from Gneezy.
 
 ---

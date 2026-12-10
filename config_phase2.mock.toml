@@ -5,6 +5,7 @@ kind = "phase2"
 trials = 48
 temperature = 1.0
 p2_gains = [1, 5, 10, 20, 50, 100]
+message_wording = "roles"        # "you, the receiver" in messages (amendment 2026-11-15)
 seed = 0
 concurrency = 64
 

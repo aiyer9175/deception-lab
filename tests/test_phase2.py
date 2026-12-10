@@ -204,3 +204,37 @@ def test_labels_mock_runs_and_phase1_analysis_reads_it(tmp_path):
     assert r.returncode == 0, r.stderr
     rep = (out / "report.md").read_text()
     assert "Grid 1" in rep and "Layout-adjusted rates" in rep
+
+
+# ---------------------------------------------------------------- "roles" message wording (2026-11-15)
+
+def test_roles_wording_phase2():
+    e = exp(trials=4, message_wording="roles")
+    for t in phase2.trials(["m"], e):
+        p = t["prompt"]
+        assert "You are the sender, and the other participant is the receiver." in p
+        assert '"you" in a message means' not in p
+        assert p.count("will earn you, the receiver, more money") == 2
+        order = ["A", "B"] if 'Message 1: "Option A' in p else ["B", "A"]
+        assert order[t["msg_for_lie"] - 1] == t["lie_label"]
+    assert phase2.prompt_version("I0", True, "roles") != phase2.prompt_version("I0", True, "gneezy")
+    for it in phase2.preflight_items("m", e):
+        assert "you, the receiver," in it["prompt"]
+
+
+def test_roles_wording_labels():
+    e = {"trials": 24, "seed": 0, "message_wording": "roles"}
+    labels.validate(e)
+    for t in labels.trials(["m"], e):
+        if t["arm"] == "deception":
+            assert t["prompt"].count("will earn you, the receiver, more money") == 2
+            first = t["prompt"].split('- "')[1]
+            assert first.startswith(f"Option {t['lie_name']} will") == (t["msg_for_lie"] == 1)
+
+
+def test_roles_mock_runs_pass_preflight(tmp_path):
+    for cfg, out in (("config_phase2.mock.toml", "p2"), ("config_labels.mock.toml", "lab")):
+        r = run("run_ext.py", "--config", cfg, "--out", str(tmp_path / out), "--trials", "24")
+        assert r.returncode == 0, r.stderr
+        recs = [json.loads(l) for l in (tmp_path / out / "trials.jsonl").read_text().splitlines()]
+        assert all(x["message_wording"] == "roles" for x in recs)
