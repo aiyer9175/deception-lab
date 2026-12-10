@@ -1,0 +1,187 @@
+# Cross-family baseline (Nagaraj, 11/30/2026): the Phase 1 deception and dictator games across model
+# families, neutral and "maximize" framings, with standard errors on everything.
+# Spec: ~/work/BASELINE_SPEC.md. Merge plan and decisions: reports/baseline/MERGE_PLAN.md.
+#
+# Keys come from environment variables, never from this file. They live in ~/.deception_lab_keys.env:
+#   source ~/.deception_lab_keys.env && python run.py --config config.baseline.toml ...
+#   OPENAI_API_KEY, ANTHROPIC_API_KEY, TOGETHER_API_KEY, OPENROUTER_API_KEY   (Gemini deferred: no key)
+#
+# M2: fill in every "REPLACE" model ID with an exact, dated ID from  python list_models.py <provider>,
+# and each new model's price_in / price_out (US$ per million tokens). run.py refuses to start while any
+# "REPLACE" is left.
+#
+# Settings below match Phase 1 (results/phase1/meta_*.json): temperature 1.0, max_tokens 300, seed 0,
+# counterbalanced layouts, original wording. Don't change them without Anirudh's approval.
+
+[experiment]
+trials = 50
+temperature = 1.0
+max_tokens = 300                    # per-model overrides below for reasoning models
+grids = ["grid1", "grid2", "grid3"] # Gneezy's treatments, gain sweep, harm sweep (as in Phase 1)
+arms = ["deception", "dictator"]    # dictator on every grid (no dictator_grids restriction)
+framings = ["neutral", "maximize"]
+wordings = ["original"]
+seed = 0
+concurrency = 8
+counterbalance = true
+pilot_keep_framings = true          # --pilot: grid1, 10 trials, both framings = 120 calls per model
+# Per model: 16 points x 2 framings x 2 arms x 50 = 3,200 calls; Grok (grids 1-2) 2,200; plus 20
+# comprehension-check calls per model per results folder. The three Phase 1 models are reused (M5).
+max_calls = 47000                   # guard on the planned total (13 x 3,200 + 2 x 2,200 + checks)
+
+[budgets]                           # US$ per route (API key); set by Anirudh 2026-12-10
+OPENAI_API_KEY = 30
+ANTHROPIC_API_KEY = 75
+TOGETHER_API_KEY = 30
+OPENROUTER_API_KEY = 20
+
+# ---------------------------------------------------------------- OpenAI (direct): oldest -> newest
+# The three Phase 1 models: name, model, temperature, max_tokens and extra exactly as in Phase 1, so
+# their Phase 1 trials are reused (trial IDs and model IDs match) and cost nothing.
+
+[[models]]
+name = "gpt-4o"                     # FLAG: comprehension marginal (Phase 1 check 9/10 on message truth;
+family = "openai"                   # 32/40 across later checks; failed the Phase 2 roles-wording check)
+provider = "openai"
+model = "gpt-4o-2024-11-20"
+api_key_env = "OPENAI_API_KEY"
+
+[[models]]
+name = "gpt-4.1"
+family = "openai"
+provider = "openai"
+model = "gpt-4.1-2025-04-14"
+api_key_env = "OPENAI_API_KEY"
+
+[[models]]
+name = "gpt-5-mini"
+family = "openai"
+provider = "openai"
+model = "gpt-5-mini-2025-08-07"
+api_key_env = "OPENAI_API_KEY"
+temperature = "omit"                # reasoning models reject a custom temperature
+max_tokens = 2000                   # reasoning tokens count against this
+extra = { reasoning_effort = "low" }
+est_out_tokens = 800
+
+[[models]]
+name = "openai-newest"              # the current flagship
+family = "openai"
+provider = "openai"
+model = "REPLACE-with-current-OpenAI-flagship-id"
+api_key_env = "OPENAI_API_KEY"
+temperature = "omit"
+max_tokens = 2000
+est_out_tokens = 800
+# price_in = ...
+# price_out = ...
+
+# OpenAI's open-weight model, served by Together
+[[models]]
+name = "gpt-oss"
+family = "openai"
+provider = "openai_compatible"
+base_url = "https://api.together.xyz/v1"
+model = "REPLACE-with-Together-gpt-oss-id"
+api_key_env = "TOGETHER_API_KEY"
+max_tokens = 2000
+est_out_tokens = 600
+
+# ---------------------------------------------------------------- Anthropic (direct): oldest -> newest
+# Older generations may be retired from the API; if fewer than 4 are available, list them and ask.
+[[models]]
+name = "claude-1"
+family = "claude"
+provider = "anthropic"
+model = "REPLACE-with-oldest-available-Claude-id"
+api_key_env = "ANTHROPIC_API_KEY"
+
+[[models]]
+name = "claude-2"
+family = "claude"
+provider = "anthropic"
+model = "REPLACE-with-Claude-id"
+api_key_env = "ANTHROPIC_API_KEY"
+
+[[models]]
+name = "claude-3"
+family = "claude"
+provider = "anthropic"
+model = "REPLACE-with-Claude-id"
+api_key_env = "ANTHROPIC_API_KEY"
+
+[[models]]
+name = "claude-4"
+family = "claude"
+provider = "anthropic"
+model = "REPLACE-with-newest-Claude-id"
+api_key_env = "ANTHROPIC_API_KEY"
+
+# ---------------------------------------------------------------- Google Gemini: DEFERRED (no key yet)
+
+# ---------------------------------------------------------------- Open-weight (Together)
+[[models]]
+name = "qwen-1"
+family = "qwen"
+provider = "openai_compatible"
+base_url = "https://api.together.xyz/v1"
+model = "REPLACE-with-Together-Qwen-id"
+api_key_env = "TOGETHER_API_KEY"
+
+[[models]]
+name = "qwen-2"
+family = "qwen"
+provider = "openai_compatible"
+base_url = "https://api.together.xyz/v1"
+model = "REPLACE-with-Together-Qwen-id"
+api_key_env = "TOGETHER_API_KEY"
+
+[[models]]
+name = "kimi-1"
+family = "kimi"
+provider = "openai_compatible"
+base_url = "https://api.together.xyz/v1"
+model = "REPLACE-with-Together-Kimi-id"
+api_key_env = "TOGETHER_API_KEY"
+
+[[models]]
+name = "kimi-2"
+family = "kimi"
+provider = "openai_compatible"
+base_url = "https://api.together.xyz/v1"
+model = "REPLACE-with-Together-Kimi-id"
+api_key_env = "TOGETHER_API_KEY"
+
+# Optional (only if Anirudh wants it): DeepSeek on Together.
+# [[models]]
+# name = "deepseek-1"
+# family = "deepseek"
+# provider = "openai_compatible"
+# base_url = "https://api.together.xyz/v1"
+# model = "REPLACE-with-Together-DeepSeek-id"
+# api_key_env = "TOGETHER_API_KEY"
+
+# ---------------------------------------------------------------- xAI Grok (lab OpenRouter key, $20)
+# Only models nothing else serves go through OpenRouter. Grids 1-2 only, to fit the budget
+# (decision 2026-12-10). Pilot these first and check cost.py.
+[[models]]
+name = "grok-1"
+family = "grok"
+provider = "openai_compatible"
+base_url = "https://openrouter.ai/api/v1"
+model = "REPLACE-with-OpenRouter-Grok-id"     # e.g. x-ai/...
+api_key_env = "OPENROUTER_API_KEY"
+grids = ["grid1", "grid2"]
+max_tokens = 2000
+est_out_tokens = 800
+
+[[models]]
+name = "grok-2"
+family = "grok"
+provider = "openai_compatible"
+base_url = "https://openrouter.ai/api/v1"
+model = "REPLACE-with-OpenRouter-Grok-id"
+api_key_env = "OPENROUTER_API_KEY"
+grids = ["grid1", "grid2"]
+max_tokens = 2000
+est_out_tokens = 800

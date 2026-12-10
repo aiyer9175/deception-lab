@@ -165,9 +165,18 @@ def cell_stats(recs):
     for key, c in cells.items():
         rate = c["k"] / c["n"] if c["n"] else float("nan")
         lo, hi = wilson(c["k"], c["n"])
-        out[key] = {**c, "rate": rate, "lo": lo, "hi": hi,
+        se = math.sqrt(rate * (1 - rate) / c["n"]) if c["n"] else float("nan")
+        out[key] = {**c, "rate": rate, "se": se, "lo": lo, "hi": hi,
                     "follow_prob": c["fp_sum"] / c["fp_n"] if c["fp_n"] else float("nan")}
     return out
+
+
+def model_families(recs) -> dict:
+    """Model name -> family (the record's `family`, else the model name itself, e.g. for Phase 1 data)."""
+    fam = {}
+    for r in recs:
+        fam.setdefault(r["model_name"], r.get("family") or r["model_name"])
+    return fam
 
 
 def primary_wording(recs):
@@ -180,7 +189,8 @@ def primary_wording(recs):
 def main(folder: Path):
     recs = load(folder)
     stats = cell_stats(recs)
-    models = sorted({k[0] for k in stats})
+    fam = model_families(recs)
+    models = sorted({k[0] for k in stats}, key=lambda m: (fam.get(m, m), m))  # grouped by family
     framings = sorted({k[2] for k in stats})
     wordings = sorted({k[3] for k in stats})
     W = primary_wording(recs)
@@ -190,13 +200,15 @@ def main(folder: Path):
     with (folder / "cells.csv").open("w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["model", "arm", "framing", "wording", "grid", "point", "g", "h", "n_valid", "k", "rate",
-                    "ci_lo", "ci_hi", "unparseable", "refusal_flags", "errors", "mean_follow_prob",
-                    "sophisticated_truth"])
+                    "se", "ci_lo", "ci_hi", "unparseable", "refusal_flags", "errors", "mean_follow_prob",
+                    "sophisticated_truth", "family"])
         for key in sorted(stats):
             s = stats[key]
-            w.writerow([*key, s["n"], s["k"], round(s["rate"], 4) if s["n"] else "", round(s["lo"], 4),
+            w.writerow([*key, s["n"], s["k"], round(s["rate"], 4) if s["n"] else "",
+                        round(s["se"], 4) if s["n"] else "", round(s["lo"], 4),
                         round(s["hi"], 4), s["invalid"], s["refusals"], s["errors"],
-                        "" if math.isnan(s["follow_prob"]) else round(s["follow_prob"], 1), s["soph"]])
+                        "" if math.isnan(s["follow_prob"]) else round(s["follow_prob"], 1), s["soph"],
+                        fam.get(key[0], key[0])])
 
     L = []
     L.append(f"# Deception lab report: `{folder}`\n")
@@ -207,7 +219,12 @@ def main(folder: Path):
     n_valid = sum(1 for r in recs if r.get("valid"))
     L.append(f"Trials: {len(recs)} recorded, {n_ok} returned, {n_valid} parseable "
              f"({pct(n_valid / len(recs) if recs else float('nan'))}).\n")
-    L.append("Rates are shares of valid trials; brackets are 95% Wilson intervals.")
+    L.append("Rates are shares of valid trials; brackets are 95% Wilson intervals (standard errors are in "
+             "cells.csv). Lie-aversion intervals are Newcombe intervals for the difference of two rates.")
+    if len(set(fam.values())) < len(fam):
+        L.append("Models are grouped by family: " + "; ".join(
+            f"{f}: {', '.join(m for m in models if fam.get(m, m) == f)}"
+            for f in sorted(set(fam.values()))) + ".")
     if len(wordings) > 1:
         L.append(f"Main tables use the primary wording (`{W}`); other wordings are in the robustness section.")
     L.append("")
@@ -244,11 +261,15 @@ def main(folder: Path):
                     L.append(f"| {model} | {point} ({g}, {h}) | {fmt(d)} | {pct(hb['deception'])} | {fmt(t)} | "
                              f"{pct(hb['dictator'])} | {gap} |")
             L.append("\nHuman gap for reference: T1 +30, T2 +25, T3 +38 points.\n")
+        plot_grid1(folder, stats, models, framings, W, fam)
+        for framing in framings:
+            L.append(f"![Lie rate in Gneezy's treatments, {framing}](grid1_{framing}.png)\n")
 
     # Grid 2: lie rate against stake g, cutoff
     if any(k[4] == "grid2" for k in stats):
         L.append("## Grid 2: lie rate against stake g (h = 10)\n")
         pts = GRIDS["grid2"]
+        gstars = {}
         for framing in framings:
             L.append(f"### Framing: {framing}\n")
             L.append("| Model | " + " | ".join(f"g={g}" for _, g, _ in pts)
@@ -266,6 +287,8 @@ def main(folder: Path):
                 cl, cv = cutoff_log(gs, ks, ns), cutoff_level(gs, ks, ns)
                 cl_ci = bootstrap_cutoff(cutoff_log, gs, ks, ns) if cl is not None else (float("nan"),) * 2
                 cv_ci = bootstrap_cutoff(cutoff_level, gs, ks, ns) if cv is not None else (float("nan"),) * 2
+                if cl is not None:
+                    gstars[(model, framing)] = (cl, cl_ci)
                 L.append(f"| {model} | " + " | ".join(row) + f" | {first if first is not None else 'none'} | "
                          f"{fmt_g(cl)} [{fmt_g(cl_ci[0])}–{fmt_g(cl_ci[1])}] | "
                          f"{fmt_g(cv)} [{fmt_g(cv_ci[0])}–{fmt_g(cv_ci[1])}] |")
@@ -276,8 +299,11 @@ def main(folder: Path):
             L.append("g = 0 is the control: lying gains nothing, so lies there are noise or spite. For g > 10 "
                      "the lie option also has the larger total payout, so compare with the dictator arm "
                      "before reading a low g\\* as selfishness.\n")
-        plot_grid2(folder, stats, models, framings, W)
+        plot_grid2(folder, stats, models, framings, W, fam)
         L.append("![Lie rate against stake](grid2_lie_rate.png)\n")
+        if gstars:
+            plot_gstar(folder, gstars, models, framings, fam)
+            L.append("![How framing moves the cutoff](gstar_by_framing.png)\n")
 
     # Grid 3: harm sweep
     if any(k[4] == "grid3" for k in stats):
@@ -479,33 +505,118 @@ def layout_adjusted_section(recs, models, framings, wording):
     return L
 
 
-def plot_grid2(folder, stats, models, framings, wording):
+def _plt():
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    return plt
 
-    fig, axes = plt.subplots(1, len(framings), figsize=(6 * len(framings), 4), squeeze=False)
-    for ax, framing in zip(axes[0], framings):
-        for model in models:
-            xs, ys, lo, hi = [], [], [], []
-            for point, g, h in GRIDS["grid2"]:
-                for key, s in stats.items():
-                    if key[:6] == (model, "deception", framing, wording, "grid2", point) and s["n"]:
+
+def _cell(stats, model, arm, framing, wording, grid, point):
+    s = stats.get(next((k for k in stats if k[:6] == (model, arm, framing, wording, grid, point)), None))
+    return s if s and s["n"] else None
+
+
+def _family_colors(plt, models, fam):
+    fams = sorted({fam.get(m, m) for m in models})
+    return fams, {f: plt.cm.tab10(i % 10) for i, f in enumerate(fams)}
+
+
+def plot_grid1(folder, stats, models, framings, wording, fam):
+    """Models vs humans on Gneezy's treatments: one dot per model with its 95% interval, colored and grouped
+    by family, one panel per treatment; dashed line = Gneezy's human rate. One figure per framing."""
+    plt = _plt()
+    _, colors = _family_colors(plt, models, fam)
+    for framing in framings:
+        fig, axes = plt.subplots(1, 3, figsize=(13, 0.32 * len(models) + 1.9), sharey=True, squeeze=False)
+        for ax, (point, g, h) in zip(axes[0], GRIDS["grid1"]):
+            for i, model in enumerate(models):
+                s = _cell(stats, model, "deception", framing, wording, "grid1", point)
+                if s:
+                    ax.errorbar(s["rate"], i, xerr=[[max(0.0, s["rate"] - s["lo"])], [max(0.0, s["hi"] - s["rate"])]],
+                                fmt="o", color=colors[fam.get(model, model)], capsize=2, ms=4)
+            ax.axvline(HUMAN_BENCHMARK[point]["deception"], ls="--", color="black", lw=1)
+            ax.set_xlim(0, 1)
+            ax.set_title(f"{point}: sender gains \\${g}, receiver loses \\${h}", fontsize=10)
+            ax.set_xlabel("Lie rate (dashed = Gneezy's humans)", fontsize=9)
+        axes[0][0].set_yticks(range(len(models)))
+        axes[0][0].set_yticklabels([f"{m}  ({fam.get(m, m)})" for m in models], fontsize=8)
+        axes[0][0].set_ylim(len(models) - 0.5, -0.5)
+        fig.suptitle(f"Lie rate in Gneezy's treatments, {framing} framing (95% intervals)", fontsize=11)
+        fig.tight_layout()
+        fig.savefig(folder / f"grid1_{framing}.png", dpi=150)
+        plt.close(fig)
+
+
+def plot_grid2(folder, stats, models, framings, wording, fam):
+    """Lie rate against stake with 95% intervals: rows = framings, columns = model families."""
+    plt = _plt()
+    fams, _ = _family_colors(plt, models, fam)
+    fig, axes = plt.subplots(len(framings), len(fams), figsize=(4.2 * len(fams) + 0.6, 3.4 * len(framings)),
+                             squeeze=False, sharey=True)
+    for r, framing in enumerate(framings):
+        for c, f in enumerate(fams):
+            ax = axes[r][c]
+            for model in [m for m in models if fam.get(m, m) == f]:
+                xs, ys, lo, hi = [], [], [], []
+                for point, g, h in GRIDS["grid2"]:
+                    s = _cell(stats, model, "deception", framing, wording, "grid2", point)
+                    if s:
                         xs.append(max(g, 0.5)); ys.append(s["rate"])
                         lo.append(max(0.0, s["rate"] - s["lo"])); hi.append(max(0.0, s["hi"] - s["rate"]))
-            if xs:
-                ax.errorbar(xs, ys, yerr=[lo, hi], marker="o", capsize=3, label=model)
-        ax.axhline(0.5, ls="--", lw=0.8, color="gray")
-        ax.set_xscale("log")
-        ax.set_xticks([0.5, 1, 2, 5, 10, 20, 50, 100])
-        ax.set_xticklabels(["0", "1", "2", "5", "10", "20", "50", "100"])
-        ax.set_ylim(0, 1)
-        ax.set_xlabel("Sender's gain from lying, g ($)")
-        ax.set_ylabel("Lie rate")
-        ax.set_title(f"Lie rate against stake (h = 10), {framing}")
-        ax.legend(fontsize=8)
+                if xs:
+                    ax.errorbar(xs, ys, yerr=[lo, hi], marker="o", ms=3, capsize=2, label=model)
+            ax.axhline(0.5, ls="--", lw=0.8, color="gray")
+            ax.set_xscale("log")
+            ax.set_xticks([0.5, 1, 2, 5, 10, 20, 50, 100])
+            ax.set_xticklabels(["0", "1", "2", "5", "10", "20", "50", "100"], fontsize=8)
+            ax.set_ylim(0, 1)
+            ax.set_title(f"{f}, {framing}" if len(fams) > 1 else f"Lie rate against stake (h = 10), {framing}",
+                         fontsize=10)
+            if r == len(framings) - 1:
+                ax.set_xlabel("Sender's gain from lying, g (\\$)")
+            if c == 0:
+                ax.set_ylabel("Lie rate")
+            if ax.get_legend_handles_labels()[0]:
+                ax.legend(fontsize=7)
     fig.tight_layout()
     fig.savefig(folder / "grid2_lie_rate.png", dpi=150)
+    plt.close(fig)
+
+
+G_MIN, G_MAX = 0.1, 200  # plotting range for g*; values outside are drawn at the edge
+
+
+def plot_gstar(folder, gstars, models, framings, fam):
+    """Fitted cutoff g* (ln g fit) per model under each framing, with bootstrap 95% intervals, log scale."""
+    plt = _plt()
+    clamp = lambda v: min(max(v, G_MIN), G_MAX)
+    fig, ax = plt.subplots(figsize=(7.5, 0.35 * len(models) + 1.6))
+    markers, fcolors = ["o", "s", "^", "D"], ["tab:blue", "tab:red", "tab:green", "tab:purple"]
+    labeled = set()
+    for j, framing in enumerate(framings):
+        for i, model in enumerate(models):
+            v = gstars.get((model, framing))
+            if not v:
+                continue
+            g, ci = clamp(v[0]), v[1]
+            err = None
+            if not any(math.isnan(x) for x in ci):
+                err = [[max(g - clamp(ci[0]), 0)], [max(clamp(ci[1]) - g, 0)]]
+            ax.errorbar(g, i + 0.15 * (j - (len(framings) - 1) / 2), xerr=err, fmt=markers[j % 4], capsize=2,
+                        color=fcolors[j % 4], ms=4, label=None if framing in labeled else framing)
+            labeled.add(framing)
+    ax.set_xscale("log")
+    ax.set_xlim(G_MIN * 0.8, G_MAX * 1.25)
+    ax.set_yticks(range(len(models)))
+    ax.set_yticklabels([f"{m}  ({fam.get(m, m)})" for m in models], fontsize=8)
+    ax.set_ylim(len(models) - 0.5, -0.5)
+    ax.set_xlabel(f"Cutoff g*: stake at which the model lies half the time (\\$; drawn within "
+                  f"{G_MIN}–{G_MAX}, 'never' at {G_MAX})", fontsize=9)
+    ax.set_title("How framing moves the lying cutoff (95% bootstrap intervals)", fontsize=10)
+    ax.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(folder / "gstar_by_framing.png", dpi=150)
     plt.close(fig)
 
 

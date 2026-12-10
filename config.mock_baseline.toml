@@ -1,0 +1,48 @@
+# Pipeline test for the cross-family baseline. Simulated senders only: NOT real data.
+# Mirrors config.baseline.toml: grids 1-3, both arms, both framings, pilot keeps framings, and one model
+# limited to grids 1-2 (like Grok).
+[experiment]
+trials = 50
+temperature = 1.0
+grids = ["grid1", "grid2", "grid3"]
+arms = ["deception", "dictator"]
+framings = ["neutral", "maximize"]
+wordings = ["original"]
+seed = 0
+concurrency = 64
+counterbalance = true
+pilot_keep_framings = true
+
+[budgets]
+mock = 1
+
+[[models]]
+name = "mock-a1"
+family = "fam-a"
+provider = "mock"
+model = "simulated"
+mock_alpha = 0.6
+mock_lie_cost = 3.0
+price_in = 1.0
+price_out = 4.0
+
+[[models]]
+name = "mock-a2"
+family = "fam-a"
+provider = "mock"
+model = "simulated"
+mock_alpha = 0.3
+mock_lie_cost = 1.5
+price_in = 1.0
+price_out = 4.0
+
+[[models]]
+name = "mock-b1"
+family = "fam-b"
+provider = "mock"
+model = "simulated"
+mock_alpha = 0.1
+mock_lie_cost = 0.5
+grids = ["grid1", "grid2"]          # like Grok: grids 1-2 only
+price_in = 3.0
+price_out = 15.0

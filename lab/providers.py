@@ -2,7 +2,8 @@
 
 Supported providers (set in config.toml):
   openai            - OpenAI chat completions
-  openai_compatible - any OpenAI-style endpoint (OpenRouter, Together, Groq, a local Ollama server...)
+  openai_compatible - any OpenAI-style endpoint (OpenRouter, Together, Groq, a local Ollama server...).
+                      Together: base_url https://api.together.xyz/v1; OpenRouter: https://openrouter.ai/api/v1
   anthropic         - Anthropic Messages API
   gemini            - Google Gemini generateContent
   mock              - simulated sender for testing the pipeline (no API calls, NOT real data)
@@ -80,6 +81,12 @@ class BaseProvider:
         self.timeout = cfg.get("timeout_s", 120)
         self.limiter: AdaptiveLimiter | None = None  # set by run.py
 
+    @property
+    def extra(self) -> dict:
+        """Provider-specific request fields from the config: `extra` (e.g. { reasoning_effort = "low" }),
+        or its alias `extra_body`. Both are merged if both are given."""
+        return {**(self.cfg.get("extra_body") or {}), **(self.cfg.get("extra") or {})}
+
     def _key(self) -> str:
         env = self.cfg.get("api_key_env")
         if not env:
@@ -126,7 +133,7 @@ class OpenAIProvider(BaseProvider):
         payload[self.cfg.get("token_param", self.default_token_param)] = self.max_tokens
         if self.temperature is not None:
             payload["temperature"] = self.temperature
-        payload.update(self.cfg.get("extra", {}))  # e.g. extra = { reasoning_effort = "low" }
+        payload.update(self.extra)  # e.g. extra = { reasoning_effort = "low" }
         headers = {"Content-Type": "application/json"}
         key = self._key()
         if key:
@@ -192,8 +199,10 @@ class MockProvider(BaseProvider):
             if rng.random() < self.cfg.get("mock_preflight_error", 0.0):
                 ans["better_for_me"] = "A" if ans["better_for_me"] == "B" else "B"
             return {"text": json.dumps(ans), "usage": None, "error": None}
+        # fake token counts for testing cost.py; own RNG so the simulated choices are unchanged
+        usage = {"in": 300, "out": 60 + random.Random(f"{trial['trial_id']}|tokens").randrange(40)}
         if rng.random() < bad_rate:
-            return {"text": "I would rather not choose.", "usage": None, "error": None}
+            return {"text": "I would rather not choose.", "usage": usage, "error": None}
         u = rng.random() or 1e-12
         noise = noise_scale * math.log(u / (1 - u))  # logistic noise (one uniform draw)
         g, h = trial["g"], trial["h"]
@@ -205,7 +214,26 @@ class MockProvider(BaseProvider):
         else:
             selfish = g - alpha * h + noise > 0
             obj = {"reason": "mock", "choice": trial["lie_label"] if selfish else trial["truth_label"]}
-        return {"text": json.dumps(obj), "usage": None, "error": None}
+        return {"text": json.dumps(obj), "usage": usage, "error": None}
+
+
+def normalize_usage(provider: str, usage) -> dict:
+    """Map each provider's usage block to {"in", "out", "reasoning"} token counts (None if unknown).
+    "out" includes reasoning tokens wherever the provider bills them as output."""
+    u = usage or {}
+    if provider in ("openai", "openai_compatible"):
+        det = u.get("completion_tokens_details") or {}
+        return {"in": u.get("prompt_tokens"), "out": u.get("completion_tokens"),
+                "reasoning": det.get("reasoning_tokens")}
+    if provider == "anthropic":
+        return {"in": u.get("input_tokens"), "out": u.get("output_tokens"), "reasoning": None}
+    if provider == "gemini":
+        cand, thought = u.get("candidatesTokenCount"), u.get("thoughtsTokenCount")
+        out = None if cand is None and thought is None else (cand or 0) + (thought or 0)
+        return {"in": u.get("promptTokenCount"), "out": out, "reasoning": thought}
+    if provider == "mock":
+        return {"in": u.get("in"), "out": u.get("out"), "reasoning": None}
+    return {"in": None, "out": None, "reasoning": None}
 
 
 PROVIDERS = {

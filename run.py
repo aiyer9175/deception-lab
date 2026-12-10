@@ -6,6 +6,7 @@ Examples:
   python run.py --config config.toml --pilot --out results/pilot        # 10 trials/cell, grid1 only
   python run.py --config config.toml --out results/main                 # full run (resumable)
   python run.py --config config.toml --max-calls 500 ...                # refuse to start above 500 calls
+  python run.py --config config.baseline.toml --families claude,qwen ...  # only these model families
 
 Results are appended to <out>/trials.jsonl as they finish. Re-running the same command skips trials
 that already succeeded, so an interrupted overnight run can simply be restarted.
@@ -27,7 +28,7 @@ import httpx
 from lab.design import ARMS, FRAMINGS, GRIDS, WORDINGS, enumerate_trials
 from lab.parse import parse_reply, score
 from lab.preflight import n_preflight_calls, run_preflight
-from lab.providers import AdaptiveLimiter, FatalProviderError, ProviderError, make_provider
+from lab.providers import AdaptiveLimiter, FatalProviderError, ProviderError, make_provider, normalize_usage
 
 
 def load_config(path: str) -> dict:
@@ -44,7 +45,10 @@ def load_config(path: str) -> dict:
     exp.setdefault("concurrency", 8)
     exp.setdefault("counterbalance", True)
     exp.setdefault("wordings", ["original"])   # first one is primary; others are robustness checks
-    for g in exp["grids"]:
+    exp.setdefault("dictator_grids", None)     # e.g. ["grid1"]: dictator arm only on these grids (None = all)
+    exp.setdefault("pilot_keep_framings", False)  # --pilot keeps the config's framings instead of neutral only
+    for g in exp["grids"] + (exp["dictator_grids"] or []) + [g for m in cfg.get("models", [])
+                                                              for g in m.get("grids", [])]:
         if g not in GRIDS:
             sys.exit(f"unknown grid {g}; choose from {list(GRIDS)}")
     for fr in exp["framings"]:
@@ -56,6 +60,30 @@ def load_config(path: str) -> dict:
     if not cfg.get("models"):
         sys.exit("config has no [[models]] entries")
     return cfg
+
+
+def model_grids(exp: dict, model: dict) -> list[str]:
+    """Grids this model runs: the experiment's grids, limited by the model's own `grids` list if it has
+    one (e.g. to keep an expensive route within budget). Order follows the experiment's list."""
+    own = model.get("grids")
+    return [g for g in exp["grids"] if own is None or g in own]
+
+
+def planned_trials(exp: dict, models: list[dict]):
+    """Every trial the config asks for, after per-model `grids` and the `dictator_grids` restriction.
+    Trial IDs and layouts don't depend on these restrictions, so restricting never changes a trial."""
+    dg = exp.get("dictator_grids")
+    for m in models:
+        for t in enumerate_trials([m["name"]], exp["arms"], exp["framings"], model_grids(exp, m),
+                                  exp["trials"], exp["seed"], exp["counterbalance"], exp["wordings"]):
+            if t.arm == "dictator" and dg and t.grid not in dg:
+                continue
+            yield t
+
+
+def route_of(model: dict) -> str:
+    """The billing route a model's calls go through: its API key variable (one budget per key)."""
+    return model.get("api_key_env") or model["provider"]
 
 
 def done_ids(path: Path, model_ids: dict[str, str]) -> set[str]:
@@ -126,10 +154,7 @@ async def run(cfg: dict, out_dir: Path, models: list[dict], skip_preflight: bool
             print("preflight only: all models passed; no trials run.")
             return
 
-    trials = [t for t in enumerate_trials([m["name"] for m in models], exp["arms"], exp["framings"],
-                                          exp["grids"], exp["trials"], exp["seed"], exp["counterbalance"],
-                                          exp["wordings"])
-              if t.trial_id not in already]
+    trials = [t for t in planned_trials(exp, models) if t.trial_id not in already]
     total = len(trials)
     print(f"{total} trials to run ({len(already)} already done) -> {trials_path}")
     if total == 0:
@@ -159,8 +184,10 @@ async def run(cfg: dict, out_dir: Path, models: list[dict], skip_preflight: bool
                     res = await prov.complete(client, trial.prompt, td)
                     parsed = parse_reply(trial.arm, res["text"])
                     rec = {**td, "status": "ok", "provider": prov.cfg["provider"], "model_id": prov.model,
-                           "temperature": prov.temperature, "extra": prov.cfg.get("extra"),
-                           "raw_text": res["text"], "usage": res["usage"], "parsed": parsed,
+                           "family": prov.cfg.get("family", trial.model_name), "route": route_of(prov.cfg),
+                           "temperature": prov.temperature, "extra": prov.extra or None,
+                           "raw_text": res["text"], "usage": res["usage"],
+                           "tokens": normalize_usage(prov.cfg["provider"], res["usage"]), "parsed": parsed,
                            **score(td, parsed), "latency_s": round(time.time() - start, 2)}
                 except FatalProviderError as e:
                     if not fatal:
@@ -168,7 +195,8 @@ async def run(cfg: dict, out_dir: Path, models: list[dict], skip_preflight: bool
                         print(f"\nSTOPPING: {e}\n", flush=True)
                     return  # nothing written, so a re-run retries this trial
                 except ProviderError as e:
-                    rec = {**td, "status": "error", "error": str(e)}
+                    rec = {**td, "status": "error", "error": str(e),
+                           "family": prov.cfg.get("family", trial.model_name), "route": route_of(prov.cfg)}
             if trial.rep > 0:  # prompts are reproducible from the seed; keep one per cell for reference
                 rec.pop("prompt", None)
             async with lock:
@@ -196,14 +224,44 @@ async def run(cfg: dict, out_dir: Path, models: list[dict], skip_preflight: bool
         sys.exit(2)
 
 
+EST_IN_TOKENS = 450   # Phase 1 prompts are ~400-500 input tokens per call
+
+
+def print_cost_table(cfg, models, per_model, pf_each, preflight_only=False):
+    """Rough cost per model and per route before any pilot, against [budgets]. Uses the config's
+    price_in / price_out (US$ per million tokens) and est_out_tokens (default 80; reasoning models use far
+    more). After a pilot, cost.py gives a far better estimate from real token counts."""
+    print(f"\nRough cost (assumes ~{EST_IN_TOKENS} input tokens per call and each model's est_out_tokens, "
+          "default 80; after a pilot use cost.py):")
+    print(f"  {'model':<22}{'family':<12}{'route':<22}{'calls':>7}{'est $':>10}")
+    by_route = {}
+    for m in models:
+        calls = (0 if preflight_only else per_model[m["name"]]) + pf_each
+        pin, pout = m.get("price_in"), m.get("price_out")
+        est = None
+        if pin is not None and pout is not None:
+            est = calls * (EST_IN_TOKENS * pin + m.get("est_out_tokens", 80) * pout) / 1e6
+            by_route[route_of(m)] = by_route.get(route_of(m), 0.0) + est
+        print(f"  {m['name']:<22}{m.get('family', '-'):<12}{route_of(m):<22}{calls:>7}"
+              f"{'  (no price)' if est is None else f'{est:>10.2f}'}")
+    budgets = cfg.get("budgets", {})
+    for route, tot in sorted(by_route.items()):
+        b = budgets.get(route)
+        flag = "  (no budget set)" if b is None else (f"  OVER the ${b} budget" if tot > b else f"  within the ${b} budget")
+        print(f"  route {route}: ~${tot:.2f}{flag}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", required=True)
     ap.add_argument("--out", default=None, help="output folder (default results/<timestamp>)")
-    ap.add_argument("--pilot", action="store_true", help="10 trials per cell, grid1, neutral framing")
+    ap.add_argument("--pilot", action="store_true",
+                    help="10 trials per cell, grid1, neutral framing (all the config's framings if it sets "
+                         "pilot_keep_framings = true)")
     ap.add_argument("--trials", type=int, help="override trials per cell")
     ap.add_argument("--grids", help="override, comma-separated, e.g. grid1,grid2")
     ap.add_argument("--models", help="only these model names, comma-separated")
+    ap.add_argument("--families", help="only models in these families (the models' `family`), comma-separated")
     ap.add_argument("--preflight-only", action="store_true",
                     help="run only the comprehension check (a few calls per model), then stop")
     ap.add_argument("--skip-preflight", action="store_true",
@@ -217,7 +275,9 @@ def main():
     cfg = load_config(args.config)
     exp = cfg["experiment"]
     if args.pilot:
-        exp.update(trials=10, grids=["grid1"], framings=["neutral"])
+        exp.update(trials=10, grids=["grid1"])
+        if not exp["pilot_keep_framings"]:
+            exp["framings"] = ["neutral"]
     if args.trials:
         exp["trials"] = args.trials
     if args.grids:
@@ -231,14 +291,19 @@ def main():
     if args.models:
         keep = set(args.models.split(","))
         models = [m for m in models if m["name"] in keep]
+    if args.families:
+        keep = set(args.families.split(","))
+        models = [m for m in models if m.get("family") in keep]
+    if not models:
+        sys.exit("no models selected")
 
-    n_points = sum(len(GRIDS[g]) for g in exp["grids"])
-    n_cells = len(models) * len(exp["arms"]) * len(exp["framings"]) * len(exp["wordings"]) * n_points
-    n_pf = 0 if args.skip_preflight else n_preflight_calls(len(models), exp)
-    n_calls = n_pf if args.preflight_only else n_cells * exp["trials"] + n_pf
+    per_model = {m["name"]: sum(1 for _ in planned_trials(exp, [m])) for m in models}
+    pf_each = 0 if args.skip_preflight else n_preflight_calls(1, exp)
+    n_game = 0 if args.preflight_only else sum(per_model.values())
+    n_calls = n_game + pf_each * len(models)
     print(f"models={[m['name'] for m in models]}  arms={exp['arms']}  framings={exp['framings']}  "
-          f"grids={exp['grids']}  wordings={exp['wordings']}")
-    print(f"{n_cells} cells x {exp['trials']} trials + preflight = {n_calls} calls "
+          f"grids={exp['grids']}  dictator_grids={exp['dictator_grids'] or 'all'}  wordings={exp['wordings']}")
+    print(f"{n_game} game calls + {pf_each * len(models)} preflight = {n_calls} calls "
           f"(~{n_calls * 450 / 1e6:.2f}M tokens at ~450 tokens/call)")
 
     max_calls = args.max_calls if args.max_calls is not None else exp.get("max_calls")
@@ -246,6 +311,7 @@ def main():
         sys.exit(f"stopped: plan is {n_calls} calls, above the limit of {max_calls} (--max-calls / max_calls)")
 
     if args.dry_run:
+        print_cost_table(cfg, models, per_model, pf_each, args.preflight_only)
         first = next(enumerate_trials([models[0]["name"]], exp["arms"], exp["framings"], exp["grids"], 1,
                                       exp["seed"], exp["counterbalance"], exp["wordings"]))
         print("\n--- example prompt ---\n" + first.prompt + "\n--- end ---")

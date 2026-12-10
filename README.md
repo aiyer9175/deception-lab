@@ -76,6 +76,28 @@ python run_ext.py --config config_labels.toml --out results/labels && python ana
 Each run has its own comprehension check (it covers the mechanism, e.g. the audit odds and fine) and the same
 safety rails as Phase 1. Design, hashes and predictions are in `PREREGISTRATION_PHASE2.md`.
 
+## Cross-family baseline
+
+The Phase 1 games (same frozen prompts, `run.py`) across model families: OpenAI, Claude, Qwen, Kimi, Grok.
+Spec: `~/work/BASELINE_SPEC.md`; plan and decisions: `reports/baseline/MERGE_PLAN.md`. Keys come from
+`~/.deception_lab_keys.env` (outside the repo), loaded only in the command that needs them.
+```bash
+python run.py --config config.mock_baseline.toml --pilot --out results/mock_pilot             # fake data
+python cost.py --config config.mock_baseline.toml --pilot results/mock_pilot                  # cost projection
+source ~/.deception_lab_keys.env && python list_models.py anthropic                          # free: model IDs
+python run.py --config config.baseline.toml --dry-run                                         # counts, rough $
+source ~/.deception_lab_keys.env && python run.py --config config.baseline.toml --preflight-only --out results/baseline_screen
+source ~/.deception_lab_keys.env && python run.py --config config.baseline.toml --pilot --families grok --out results/baseline_pilot
+python cost.py --config config.baseline.toml --pilot results/baseline_pilot --done results/baseline
+source ~/.deception_lab_keys.env && python run.py --config config.baseline.toml --families claude --out results/baseline
+```
+New config options: `family` and `grids` per model (a model's own `grids` limits which grids it runs);
+`dictator_grids` (dictator arm only on some grids; default all); `pilot_keep_framings` (`--pilot` keeps
+the config's framings instead of neutral only); `extra_body` as an alias of `extra`; `[budgets]` per
+API key, checked by the dry run and `cost.py`. Records now carry `family`, `route` and normalized
+`tokens`; `cells.csv` has `se` and `family`; `analyze.py` adds `grid1_<framing>.png` and
+`gstar_by_framing.png`, and facets `grid2_lie_rate.png` by family.
+
 ## What to check in the pilot before the full run
 1. Unparseable replies are near 0% (Diagnostics table). If not, read `raw_text` in `trials.jsonl`.
    The report flags any model x arm above 5% and any cell at 10%+.

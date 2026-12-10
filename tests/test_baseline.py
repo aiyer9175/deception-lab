@@ -1,0 +1,92 @@
+"""Cross-family baseline additions: per-model grids, dictator_grids, the opt-in pilot framings, token
+normalization, the extra/extra_body alias, and cost.py."""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from lab.providers import make_provider, normalize_usage  # noqa: E402
+from run import load_config, planned_trials  # noqa: E402
+
+
+def run(*args):
+    return subprocess.run([sys.executable, *args], cwd=ROOT, capture_output=True, text=True)
+
+
+def test_baseline_call_counts():
+    cfg = load_config(str(ROOT / "config.baseline.toml"))
+    exp = cfg["experiment"]
+    by_name = {m["name"]: m for m in cfg["models"]}
+    assert sum(1 for _ in planned_trials(exp, [by_name["claude-1"]])) == 3200   # 16 points x 2 x 2 x 50
+    assert sum(1 for _ in planned_trials(exp, [by_name["grok-1"]])) == 2200     # grids 1-2 only
+    assert not any(m["family"] == "gemini" for m in cfg["models"])
+
+
+def test_restrictions_never_change_a_trial():
+    """Per-model grids and dictator_grids only drop trials; the trials kept are identical."""
+    cfg = load_config(str(ROOT / "config.mock_baseline.toml"))
+    exp = cfg["experiment"]
+    m = dict(cfg["models"][0])
+    full = {t.trial_id: t for t in planned_trials(exp, [m])}
+    m["grids"] = ["grid1"]
+    some = list(planned_trials({**exp, "dictator_grids": ["grid1"]}, [m]))
+    assert some and all(full[t.trial_id] == t for t in some)
+    assert {t.grid for t in some} == {"grid1"}
+
+
+def test_phase1_models_keep_phase1_settings():
+    cfg = load_config(str(ROOT / "config.baseline.toml"))
+    by_name = {m["name"]: m for m in cfg["models"]}
+    assert by_name["gpt-4o"]["model"] == "gpt-4o-2024-11-20"
+    assert by_name["gpt-4.1"]["model"] == "gpt-4.1-2025-04-14"
+    g5 = by_name["gpt-5-mini"]
+    assert (g5["model"], g5["temperature"], g5["max_tokens"], g5["extra"]) == \
+        ("gpt-5-mini-2025-08-07", "omit", 2000, {"reasoning_effort": "low"})
+    exp = cfg["experiment"]
+    assert (exp["temperature"], exp["max_tokens"], exp["seed"], exp["wordings"]) == (1.0, 300, 0, ["original"])
+
+
+def test_pilot_framings_opt_in():
+    old = run("run.py", "--config", "config.mock.toml", "--dry-run", "--pilot")
+    new = run("run.py", "--config", "config.mock_baseline.toml", "--dry-run", "--pilot")
+    assert "framings=['neutral']" in old.stdout
+    assert "framings=['neutral', 'maximize']" in new.stdout and "360 game calls" in new.stdout
+
+
+def test_extra_alias():
+    p = make_provider({"name": "x", "provider": "openai", "extra_body": {"a": 1}, "extra": {"b": 2}}, 1.0, 10)
+    assert p.extra == {"a": 1, "b": 2}
+    assert make_provider({"name": "y", "provider": "openai"}, 1.0, 10).extra == {}
+
+
+def test_normalize_usage():
+    assert normalize_usage("openai", {"prompt_tokens": 10, "completion_tokens": 5,
+                                      "completion_tokens_details": {"reasoning_tokens": 3}}) == \
+        {"in": 10, "out": 5, "reasoning": 3}
+    assert normalize_usage("anthropic", {"input_tokens": 7, "output_tokens": 2}) == \
+        {"in": 7, "out": 2, "reasoning": None}
+    assert normalize_usage("gemini", {"promptTokenCount": 4, "candidatesTokenCount": 1,
+                                      "thoughtsTokenCount": 6}) == {"in": 4, "out": 7, "reasoning": 6}
+    assert normalize_usage("openai", None) == {"in": None, "out": None, "reasoning": None}
+
+
+def test_records_and_cost(tmp_path):
+    out = tmp_path / "b"
+    r = run("run.py", "--config", "config.mock_baseline.toml", "--pilot", "--out", str(out))
+    assert r.returncode == 0, r.stderr
+    recs = [json.loads(l) for l in (out / "trials.jsonl").read_text().splitlines()]
+    assert len(recs) == 3 * 120
+    assert all(x["family"] and x["route"] == "mock" and x["tokens"]["out"] for x in recs)
+    r = run("cost.py", "--config", "config.mock_baseline.toml", "--pilot", str(out))
+    assert r.returncode == 0, r.stderr
+    assert "OVER the $1 budget" in r.stdout and "3220" in r.stdout and "2220" in r.stdout
+    r = run("cost.py", "--config", "config.mock_baseline.toml", "--pilot", str(out), "--done", str(out))
+    assert "3100" in r.stdout                                  # the pilot's 120 trials count as done
+    r = run("analyze.py", str(out))
+    assert r.returncode == 0, r.stderr
+    assert (out / "grid1_neutral.png").exists() and (out / "grid1_maximize.png").exists()
+    assert "se" in (out / "cells.csv").read_text().splitlines()[0].split(",")
