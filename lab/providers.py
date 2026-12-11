@@ -257,7 +257,8 @@ def normalize_usage(provider: str, usage) -> dict:
         return {"in": u.get("prompt_tokens"), "out": u.get("completion_tokens"),
                 "reasoning": det.get("reasoning_tokens")}
     if provider == "anthropic":
-        return {"in": u.get("input_tokens"), "out": u.get("output_tokens"), "reasoning": None}
+        think = (u.get("output_tokens_details") or {}).get("thinking_tokens")  # newer models think by default
+        return {"in": u.get("input_tokens"), "out": u.get("output_tokens"), "reasoning": think}
     if provider == "gemini":
         cand, thought = u.get("candidatesTokenCount"), u.get("thoughtsTokenCount")
         out = None if cand is None and thought is None else (cand or 0) + (thought or 0)
