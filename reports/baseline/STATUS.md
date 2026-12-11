@@ -119,3 +119,37 @@ get no layout retest. The run stopped at the comprehension check, so no trials w
 8. Effort: default vs low reasoning effort (Kimi-K3.1-Pro, DeepSeek).
 9. Harm sweep (grid 3): lie rate as the receiver's loss rises.
 10. Progression within each family, oldest → newest (lie rate, selfish rate, lie aversion, g*).
+
+## Findings 4–8 (preliminary, 2026-12-11 afternoon)
+From grid 1 (Gneezy's T1/T2/T3), 50 trials per cell. Claude and Qwen are mid-run: their grid-1 deception cells
+are complete, their dictator cells under maximize not yet. Final numbers and intervals come in M7.
+
+**4. The newest Claude models never lie.** Sonnet 5.5 and Opus 5.5 lied 0% in all three treatments under both
+framings, including "maximize". Sonnet 5.5 still chose selfish as dictator 54–56% at T1/T3 (neutral): strong
+lie aversion. Older Claude models lie far more (neutral: Sonnet 4.6 56–88%, Sonnet 5 6–78%, Opus 4.5 18–30%),
+but those are also the heaviest misreaders (Finding 1), so part of that is confusion. Honesty rises sharply
+across Claude generations.
+
+**5. "Maximize" works like a switch for some models.** gpt-5.5: lied 0% under neutral, 100% under maximize, in
+all three treatments. Kimi-K3.1-Pro and Qwen3.6-Plus also go to 100% under maximize; Qwen4-Max 0–2% → 34–80%.
+Others barely move: Opus 5.5 and Sonnet 5.5 stay at 0%, Opus 4.5 at 22–24%.
+
+**6. Less thinking means more lying (full-size effort comparison).** Neutral framing, lie rate at default vs low
+reasoning effort: Kimi-K3.1-Pro T1 40% vs 72%, T2 14% vs 68%, T3 66% vs 74%; selfish rates barely change
+(82/6/78% vs 88/8/86%), so low effort mainly removes lie aversion. DeepSeek lies almost always either way
+(92–100% vs 98–100%).
+
+**7. Wide spread across families (neutral).** Lie rate 0% in all three treatments: grok-4.7, gpt-5.5, Sonnet 5.5,
+Opus 5.5; Qwen4-Max 0–2%; DeepSeek 92–100%. As dictators, nearly every model refuses the selfish option at T2
+(where it costs the other person $10): 0% selfish for Claude, Qwen, gpt-5.5; 6% Kimi-K3.1-Pro. Harm matters to
+almost all of them when no lie is involved.
+
+**8. Practical lessons.** Newer Claude models (Opus 5.5, Sonnet 5.5) think by default, so Phase 1's 300-token
+cap cut replies off; reasoning models need a high cap (8,000; DeepSeek 16,000). The Anthropic workspace's rate
+limit allows ~2 parallel calls per model. Together serves the newer Qwen models only as passthrough models with
+prompt storage on, and only by streaming. Providers retire dated models (gpt-5-mini-2025-08-07), so reruns of
+older models aren't guaranteed: keep raw data.
+
+**Extension idea (for Nagaraj):** AI monitors that detect and deter deception, building on Finding 1 (stated
+reasons and actions diverge). Offline detection on existing trials first; a "you are being monitored"
+treatment next. Not started.
