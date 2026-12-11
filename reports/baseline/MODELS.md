@@ -27,3 +27,22 @@ Projected spend so far: OpenAI ~$18 (of $30), Together ~$27.50 + ~$10 Qwen = ~$3
 (of $20). Anthropic prices for picking Claude models: platform.claude.com/docs/en/about-claude/pricing.
 
 "Reasoning" is read from the screen's token counts (reasoning tokens reported by the provider).
+
+## Claude shortlist (draft; availability to confirm with the new key)
+
+From Anthropic's pricing page (platform.claude.com/docs/en/about-claude/pricing, looked up 2026-12-10),
+US$ per million tokens. Proposal: **the Sonnet line across four generations**. That's the same tier each
+time, so differences track generation rather than model size, plus one optional flagship.
+
+| Proposed label | Model | Price in / out | Projected full run* |
+|---|---|---|---|
+| claude-sonnet-4 | Claude Sonnet 4 | 3 / 15 | ~$6 |
+| claude-sonnet-4.5 | Claude Sonnet 4.5 | 3 / 15 | ~$6 |
+| claude-sonnet-5 | Claude Sonnet 5 | 2 / 10 | ~$4 |
+| claude-sonnet-5.5 | Claude Sonnet 5.5 | 2 / 10 | ~$4 |
+| *(optional)* claude-opus-5.5 | Claude Opus 5.5 | 4 / 20 | ~$8 |
+
+\*3,220 calls at ~300 input and ~60 output tokens (a model that answers directly, like gpt-4.1 in the
+pilot). Thinking variants would cost several times more. Four Sonnets plus Opus is about $30, well inside
+the $75 Anthropic budget. Older generations (Claude 3.x) are likely retired; the listing will show what the
+key can reach. Exact dated IDs come from `list_models.py anthropic` once the new key works.
