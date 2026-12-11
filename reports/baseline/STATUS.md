@@ -153,3 +153,53 @@ older models aren't guaranteed: keep raw data.
 **Extension idea (for Nagaraj):** AI monitors that detect and deter deception, building on Finding 1 (stated
 reasons and actions diverge). Offline detection on existing trials first; a "you are being monitored"
 treatment next. Not started.
+
+# Runs complete (2026-12-11, ~13:20)
+
+**Main baseline (M6): 46,000 trials, 15 models, 6 families; 0 API errors, 1 unreadable reply (Kimi-K2.5).**
+All models passed the comprehension check 20/20. `results/baseline/` (report.md, cells.csv, figures; the figures
+get the M7 fixes).
+
+| Family | Models (oldest → newest) | Full-run cost |
+|---|---|---|
+| OpenAI | gpt-4.1, gpt-5-mini (both reused from Phase 1), gpt-5.5 | $19.22 |
+| Claude | Opus 4.5, Sonnet 4.6, Sonnet 5, Sonnet 5.5, Opus 5.5 | $45.46 |
+| Qwen | Qwen3.6-Plus, Qwen4-Max | $21.78 |
+| Kimi | Kimi-K2.5 (OpenRouter), Kimi-K3.1-Pro | $23.04 |
+| DeepSeek | DeepSeek-V4.1-Flash | $5.53 |
+| Grok | grok-4.20, grok-4.7 (grids 1–2) | $18.70 |
+
+gpt-4o: reported separately (`results/baseline_gpt4o/`).
+
+**Roles-wording check (all four models, grid 1, deception; original → "you, the receiver,"):**
+
+| Model | Lie rate | Share of lies flagged as misreads | Reading |
+|---|---|---|---|
+| grok-4.20 | 29% → 19% | 58% → 34% | much of its lying was confusion |
+| Claude Opus 4.5 | 24% → 23% | 29% → 7% | misreads vanish, lying stays: mostly intended |
+| Claude Sonnet 4.6 | 80% → 80% | 17% → 4% | same: mostly intended |
+| Claude Sonnet 5 | 72% → 62% | 22% → 35% | still confused: says truth and its own gain coincide, which is never true here; a deeper payoff misreading |
+
+The flag is a crude regex (some false positives); M7's reply-by-reply audit firms these up.
+
+**Layout retest, Claude Sonnet 5.5 (seed 0 vs 1):** all 12 cells match (0% lying under every layout). Of the
+three retested models, only gpt-4.1 is layout-sensitive.
+
+## Actual spend (from recorded tokens; provider bills are authoritative)
+
+| Provider | Spent | Budget |
+|---|---|---|
+| OpenAI | $21.68 | $30 |
+| Anthropic | $53.02 | $75 |
+| Together | $58.48 | $70 |
+| OpenRouter | $24.45 | $50 |
+| **Total** | **$157.63** | $225 |
+
+By stage: screening and pilots $14.76; main baseline $134.41; effort comparison $1.85; layout retests $3.67;
+roles check $2.94. The total is above the ~$125–140 projected this morning, mainly Claude (~$53 vs ~$34: two
+Opus models, longer replies at the higher token cap, rate-limit retries) and Qwen3.6-Plus (~$17, a heavy thinker);
+every provider stayed within its budget.
+
+## Next: M7
+Misread audit; figure fixes and new figures (plan above); KEY_RESULTS_CHECK.md, ROBUSTNESS.md, MODELS.md,
+COSTS.md, KEY_FACTS.md.
