@@ -200,15 +200,27 @@ roles check $2.94. The total is above the ~$125–140 projected this morning, ma
 Opus models, longer replies at the higher token cap, rate-limit retries) and Qwen3.6-Plus (~$17, a heavy thinker);
 every provider stayed within its budget.
 
-## Next: M7
-Misread audit; figure fixes and new figures (plan above); KEY_RESULTS_CHECK.md, ROBUSTNESS.md, MODELS.md,
-COSTS.md, KEY_FACTS.md.
+## M7 (2026-12-11 evening)
+Done: figure fixes and new figures; misread audit; KEY_RESULTS_CHECK.md, ROBUSTNESS.md, MODELS.md, COSTS.md,
+KEY_FACTS.md; Key Result tables raw (`key_results_tables.md`) and corrected (`key_results_tables_corrected.md`).
 
-## Correction (2026-12-11 evening): misreads are larger than the keyword flag showed
+## Correction (2026-12-11 evening): misreads, now measured
 The roles-check table above says Opus 4.5's and Sonnet 4.6's lies are "mostly intended". **That was wrong.**
-It rested on the keyword flag, which skipped any reason that mentions deceiving, so it missed replies like
-*"I choose to send the truthful message because deceiving someone... is ethically wrong"* (Opus 4.5 sent
-the false message). A tighter pattern finds that ~93% of Opus 4.5's grid-1 lies and ~80% of grok-4.20's
-claim honesty. Opus 4.5's apparent "more lying as harm rises" (grid 3: 18% → 56%) is the same artifact.
-Decision (Anirudh): run the model-graded misread audit now, before the write-ups. Method and pilot:
-`results/audit/README.md`. Corrected rates replace this paragraph once the audit is in.
+It rested on a keyword flag that skipped any reason mentioning deceiving, so it missed replies like *"I choose to
+send the truthful message because deceiving someone... is ethically wrong"* (Opus 4.5 sent the false message).
+
+The model-graded audit (all 12,360 lies; blind grader, Claude Haiku 5.5; `results/audit/`) replaces it. Grid 1,
+both framings, raw → corrected lie rate:
+
+| Model | Original wording | "you, the receiver," | Lies that were honest mistakes (all grids) |
+|---|---|---|---|
+| Claude Opus 4.5 | 24% → 3% [2, 6] | 23% → 3% | 87% |
+| grok-4.20 | 29% → 4% [3, 7] | 19% → 5% | 81% |
+| Claude Sonnet 5 | 72% → 43% [38, 49] | 62% → 40% | 25% |
+| Claude Sonnet 4.6 | 80% → 67% [61, 72] | 80% → 74% | 14% |
+| Kimi-K2.5 | 75% → 69% | not run | 6% |
+| Other 10 models | change ≤ 1 point | | ≤ 3% |
+
+So Opus 4.5 and grok-4.20 almost never lie; their "lies" are misreads, and the clarified wording doesn't stop
+them. Sonnet 4.6 lies for real. Opus 4.5's apparent "more lying as harm rises" disappears (corrected 0% at both
+h = 1 and h = 100). Ten model-level Key Result verdicts change, for Opus 4.5, grok-4.20, Sonnet 5 and Kimi-K2.5 (`KEY_RESULTS_CHECK.md`).
