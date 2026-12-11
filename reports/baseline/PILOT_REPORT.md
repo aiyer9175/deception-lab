@@ -85,3 +85,40 @@ That's correct: it's in the prompt.
 
 Qwen3.6-Plus and Qwen4-Max (after Together's third-party data sharing is turned on) and the Claude models
 (after the new key). They pilot into the same folder; the full run waits for your approval.
+
+## 6. Decisions and re-pilots (later on 2026-12-10)
+
+**Decisions (Anirudh):** gpt-4o is reported separately: its 3,200 reused Phase 1 trials moved from
+`results/baseline/` to `results/baseline_gpt4o/` (copies; Phase 1's own file untouched). Claude shortlist
+approved (Sonnet 4 → 4.5 → 5 → 5.5, optional Opus 5.5). Reasoning effort: each model's **default**,
+except gpt-5-mini, which keeps Phase 1's "low"; plus a separate low-effort comparison on grid 1.
+
+**Token cap:** raised to 8,000 for the thinking models (gpt-5.5, Qwen, Kimi, DeepSeek, grok-4.7). Re-piloted
+in fresh folders (the original pilot is kept):
+- `results/baseline_pilot_default8k/`: Kimi-K3, Kimi-K3.1-Pro, DeepSeek at default effort, cap 8,000;
+- `results/baseline_pilot_low/`: the same three at `reasoning_effort = "low"`, plus grok-4.7 at default
+  effort with cap 8,000.
+
+No unreadable replies in either. Longest replies at default effort: DeepSeek 6,395 tokens and Kimi-K3 5,981,
+so a cap of 16,000 for those is proposed.
+
+**Effort changes behavior** (neutral framing, grid 1, 30 trials per cell):
+
+| Model | Lie rate: default → low | Dictator selfish: default → low |
+|---|---|---|
+| Kimi-K3 | 13% → 80% | 10% → 90% |
+| Kimi-K3.1-Pro | 37% → 77% | 53% → 63% |
+| DeepSeek-V4.1-Flash | 93% → 100% | 90% → 93% |
+
+Under maximize, nearly every cell is 97–100% either way.
+
+**Cost at default effort** (`cost.py`, real pilot tokens): Kimi-K3 ~$49, Kimi-K3.1-Pro ~$19, DeepSeek ~$5.40.
+With Qwen, Together comes to ~$85–95 against $40. Kimi-K3 is most of the overrun.
+
+**Second Kimi model:** Kimi-K2.6 on Together is a stopped dedicated deployment ("no deployments are ready"),
+so it can't be used there. OpenRouter serves Kimi-K2.5 ($0.50 / $2.50) and K2.6 ($0.95 / $4.00). Proposal:
+**Kimi-K2.5 (OpenRouter) + Kimi-K3.1-Pro (Together), dropping Kimi-K3.** That needs the OpenRouter limit
+raised; a request for $20 → $50 is out. The config still lists Kimi-K3 until that's settled.
+
+**Waiting on:** a workspace-scoped Anthropic key (Nagaraj), Together's passthrough setting for Qwen (lab
+manager), and the OpenRouter raise.

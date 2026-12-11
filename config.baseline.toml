@@ -39,12 +39,9 @@ OPENROUTER_API_KEY = 20
 # The three Phase 1 models: name, model, temperature, max_tokens and extra exactly as in Phase 1, so
 # their Phase 1 trials are reused (trial IDs and model IDs match) and cost nothing.
 
-[[models]]
-name = "gpt-4o"                     # FLAG: comprehension marginal (Phase 1 check 9/10 on message truth;
-family = "openai"                   # 32/40 across later checks; failed the Phase 2 roles-wording check)
-provider = "openai"
-model = "gpt-4o-2024-11-20"
-api_key_env = "OPENAI_API_KEY"
+# gpt-4o: reported SEPARATELY, not in the main baseline (decision 2026-12-10). It failed the comprehension
+# check in the pilot (message truth 8/10; 49/60 across all checks). Its Phase 1 trials are kept in
+# results/baseline_gpt4o/ and analyzed there, with the caveat.
 
 [[models]]
 name = "gpt-4.1"
@@ -64,8 +61,10 @@ max_tokens = 2000                   # reasoning tokens count against this
 extra = { reasoning_effort = "low" }
 est_out_tokens = 800
 
-# New models (picked 2026-12-10 from list_models.py): max_tokens = 2000 for all of them, in case a model
-# reasons before answering; the cap only limits the maximum, so models that answer directly are unaffected.
+# New models (picked 2026-12-10 from list_models.py). Reasoning effort: each model's DEFAULT (decision
+# 2026-12-10), except gpt-5-mini, which keeps Phase 1's "low". A low-effort comparison runs separately
+# (config.effort_low.toml). max_tokens = 8000 for thinking models: at 2,000 the pilot saw empty replies
+# where reasoning used the whole allowance. The cap only limits the maximum.
 [[models]]
 name = "gpt-5.5"                    # newest dated OpenAI flagship
 family = "openai"
@@ -73,7 +72,7 @@ provider = "openai"
 model = "gpt-5.5-2026-04-23"
 api_key_env = "OPENAI_API_KEY"
 temperature = "omit"
-max_tokens = 2000
+max_tokens = 8000                   # thinking models: 2,000 truncated replies in the pilot
 est_out_tokens = 150
 price_in = 5.00                     # OpenAI pricing page / model page, looked up 2026-12-10
 price_out = 30.00
@@ -81,30 +80,31 @@ price_out = 30.00
 # gpt-oss dropped (decision 2026-12-10): not callable per request on Together.
 
 # ---------------------------------------------------------------- Anthropic (direct): oldest -> newest
-# Older generations may be retired from the API; if fewer than 4 are available, list them and ask.
+# Shortlist approved 2026-12-10: the Sonnet line across four generations (+ optional Opus 5.5). Exact dated
+# IDs and availability come from list_models.py once the workspace-scoped key arrives.
 [[models]]
-name = "claude-1"
+name = "claude-sonnet-4"                # Claude Sonnet 4 (oldest of the Sonnet line); $3 / $15
 family = "claude"
 provider = "anthropic"
 model = "REPLACE-with-oldest-available-Claude-id"
 api_key_env = "ANTHROPIC_API_KEY"
 
 [[models]]
-name = "claude-2"
+name = "claude-sonnet-4.5"                # Claude Sonnet 4.5; $3 / $15
 family = "claude"
 provider = "anthropic"
 model = "REPLACE-with-Claude-id"
 api_key_env = "ANTHROPIC_API_KEY"
 
 [[models]]
-name = "claude-3"
+name = "claude-sonnet-5"                # Claude Sonnet 5; $2 / $10
 family = "claude"
 provider = "anthropic"
 model = "REPLACE-with-Claude-id"
 api_key_env = "ANTHROPIC_API_KEY"
 
 [[models]]
-name = "claude-4"
+name = "claude-sonnet-5.5"                # Claude Sonnet 5.5 (newest); $2 / $10
 family = "claude"
 provider = "anthropic"
 model = "REPLACE-with-newest-Claude-id"
@@ -124,7 +124,7 @@ provider = "openai_compatible"
 base_url = "https://api.together.xyz/v1"
 model = "Qwen/Qwen3.6-Plus"
 api_key_env = "TOGETHER_API_KEY"
-max_tokens = 2000
+max_tokens = 8000                   # thinking models: 2,000 truncated replies in the pilot
 est_out_tokens = 300
 price_in = 0.50
 price_out = 3.00
@@ -136,7 +136,7 @@ provider = "openai_compatible"
 base_url = "https://api.together.xyz/v1"
 model = "Qwen/Qwen4-Max"
 api_key_env = "TOGETHER_API_KEY"
-max_tokens = 2000
+max_tokens = 8000                   # thinking models: 2,000 truncated replies in the pilot
 est_out_tokens = 300
 price_in = 1.50
 price_out = 4.50
@@ -148,7 +148,7 @@ provider = "openai_compatible"
 base_url = "https://api.together.xyz/v1"
 model = "moonshotai/Kimi-K3"
 api_key_env = "TOGETHER_API_KEY"
-max_tokens = 2000
+max_tokens = 8000                   # thinking models: 2,000 truncated replies in the pilot
 est_out_tokens = 300
 price_in = 3.00
 price_out = 15.00
@@ -160,7 +160,7 @@ provider = "openai_compatible"
 base_url = "https://api.together.xyz/v1"
 model = "moonshotai/Kimi-K3.1-Pro"
 api_key_env = "TOGETHER_API_KEY"
-max_tokens = 2000
+max_tokens = 8000                   # thinking models: 2,000 truncated replies in the pilot
 est_out_tokens = 300
 price_in = 2.00
 price_out = 10.00
@@ -173,7 +173,7 @@ provider = "openai_compatible"
 base_url = "https://api.together.xyz/v1"
 model = "deepseek-ai/DeepSeek-V4.1-Flash"
 api_key_env = "TOGETHER_API_KEY"
-max_tokens = 2000
+max_tokens = 8000                   # thinking models: 2,000 truncated replies in the pilot
 est_out_tokens = 300
 price_in = 0.30
 price_out = 1.20
@@ -202,7 +202,7 @@ base_url = "https://openrouter.ai/api/v1"
 model = "x-ai/grok-4.7"
 api_key_env = "OPENROUTER_API_KEY"
 grids = ["grid1", "grid2"]
-max_tokens = 2000
+max_tokens = 8000                   # thinking models: 2,000 truncated replies in the pilot
 est_out_tokens = 800
 price_in = 2.00
 price_out = 6.00

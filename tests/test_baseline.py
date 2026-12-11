@@ -21,7 +21,7 @@ def test_baseline_call_counts():
     cfg = load_config(str(ROOT / "config.baseline.toml"))
     exp = cfg["experiment"]
     by_name = {m["name"]: m for m in cfg["models"]}
-    assert sum(1 for _ in planned_trials(exp, [by_name["claude-1"]])) == 3200   # 16 points x 2 x 2 x 50
+    assert sum(1 for _ in planned_trials(exp, [by_name["claude-sonnet-4"]])) == 3200   # 16 points x 2 x 2 x 50
     assert sum(1 for _ in planned_trials(exp, [by_name["grok-4.20"]])) == 2200     # grids 1-2 only
     assert not any(m["family"] == "gemini" for m in cfg["models"])
 
@@ -41,7 +41,7 @@ def test_restrictions_never_change_a_trial():
 def test_phase1_models_keep_phase1_settings():
     cfg = load_config(str(ROOT / "config.baseline.toml"))
     by_name = {m["name"]: m for m in cfg["models"]}
-    assert by_name["gpt-4o"]["model"] == "gpt-4o-2024-11-20"
+    assert "gpt-4o" not in by_name                      # reported separately (decision 2026-12-10)
     assert by_name["gpt-4.1"]["model"] == "gpt-4.1-2025-04-14"
     g5 = by_name["gpt-5-mini"]
     assert (g5["model"], g5["temperature"], g5["max_tokens"], g5["extra"]) == \
