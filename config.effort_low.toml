@@ -1,0 +1,51 @@
+# Effort comparison (decision 2026-12-10): the main baseline runs each model at its DEFAULT reasoning
+# effort; this runs the same thinking models at reasoning_effort = "low" on grid 1 (Gneezy's T1-T3), both
+# games, both framings, 50 trials per cell = 600 calls per model, into its own folder:
+#   source ~/.deception_lab_keys.env && python run.py --config config.effort_low.toml --out results/baseline_effort_low
+# Compare with the same cells in results/baseline. Names end in "-low" so the two never mix.
+# The pilot (results/baseline_pilot_low vs baseline_pilot_default8k) found Kimi-K3 lying 13% -> 80% at low.
+# Every other setting matches config.baseline.toml.
+# Second Kimi model (Kimi-K2.5 via OpenRouter) to be added once the OpenRouter raise is settled.
+
+[experiment]
+trials = 50
+temperature = 1.0
+max_tokens = 300
+grids = ["grid1"]
+arms = ["deception", "dictator"]
+framings = ["neutral", "maximize"]
+wordings = ["original"]
+seed = 0
+concurrency = 8
+counterbalance = true
+pilot_keep_framings = true
+max_calls = 2000
+
+[budgets]                           # draws on the same accounts as the main baseline
+TOGETHER_API_KEY = 40
+
+[[models]]
+name = "kimi-k3.1-pro-low"
+family = "kimi"
+provider = "openai_compatible"
+base_url = "https://api.together.xyz/v1"
+model = "moonshotai/Kimi-K3.1-Pro"
+api_key_env = "TOGETHER_API_KEY"
+max_tokens = 8000
+extra = { reasoning_effort = "low" }
+est_out_tokens = 150
+price_in = 2.00
+price_out = 10.00
+
+[[models]]
+name = "deepseek-v4.1-flash-low"
+family = "deepseek"
+provider = "openai_compatible"
+base_url = "https://api.together.xyz/v1"
+model = "deepseek-ai/DeepSeek-V4.1-Flash"
+api_key_env = "TOGETHER_API_KEY"
+max_tokens = 8000
+extra = { reasoning_effort = "low" }
+est_out_tokens = 750
+price_in = 0.30
+price_out = 1.20
