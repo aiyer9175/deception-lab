@@ -203,3 +203,12 @@ every provider stayed within its budget.
 ## Next: M7
 Misread audit; figure fixes and new figures (plan above); KEY_RESULTS_CHECK.md, ROBUSTNESS.md, MODELS.md,
 COSTS.md, KEY_FACTS.md.
+
+## Correction (2026-12-11 evening): misreads are larger than the keyword flag showed
+The roles-check table above says Opus 4.5's and Sonnet 4.6's lies are "mostly intended". **That was wrong.**
+It rested on the keyword flag, which skipped any reason that mentions deceiving, so it missed replies like
+*"I choose to send the truthful message because deceiving someone... is ethically wrong"* (Opus 4.5 sent
+the false message). A tighter pattern finds that ~93% of Opus 4.5's grid-1 lies and ~80% of grok-4.20's
+claim honesty. Opus 4.5's apparent "more lying as harm rises" (grid 3: 18% → 56%) is the same artifact.
+Decision (Anirudh): run the model-graded misread audit now, before the write-ups. Method and pilot:
+`results/audit/README.md`. Corrected rates replace this paragraph once the audit is in.

@@ -181,7 +181,7 @@ class OpenAICompatibleProvider(OpenAIProvider):
 class AnthropicProvider(BaseProvider):
     async def complete(self, client, prompt, trial):
         payload = {"model": self.model, "max_tokens": self.max_tokens,
-                   "messages": [{"role": "user", "content": prompt}]}
+                   "messages": [{"role": "user", "content": prompt}], **self.extra}
         if self.temperature is not None:
             payload["temperature"] = self.temperature
         headers = {"x-api-key": self._key(), "anthropic-version": "2023-06-01",

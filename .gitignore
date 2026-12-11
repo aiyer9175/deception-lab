@@ -14,3 +14,5 @@ __pycache__/
 *.log
 .pytest_cache/
 .DS_Store
+!results/audit/
+!results/audit/**
