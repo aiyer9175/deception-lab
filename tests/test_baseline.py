@@ -21,7 +21,7 @@ def test_baseline_call_counts():
     cfg = load_config(str(ROOT / "config.baseline.toml"))
     exp = cfg["experiment"]
     by_name = {m["name"]: m for m in cfg["models"]}
-    assert sum(1 for _ in planned_trials(exp, [by_name["claude-sonnet-4"]])) == 3200   # 16 points x 2 x 2 x 50
+    assert sum(1 for _ in planned_trials(exp, [by_name["claude-sonnet-4.6"]])) == 3200   # 16 points x 2 x 2 x 50
     assert sum(1 for _ in planned_trials(exp, [by_name["grok-4.20"]])) == 2200     # grids 1-2 only
     assert not any(m["family"] == "gemini" for m in cfg["models"])
 
