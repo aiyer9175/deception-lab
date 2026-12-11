@@ -90,3 +90,15 @@ def test_records_and_cost(tmp_path):
     assert r.returncode == 0, r.stderr
     assert (out / "grid1_neutral.png").exists() and (out / "grid1_maximize.png").exists()
     assert "se" in (out / "cells.csv").read_text().splitlines()[0].split(",")
+
+
+def test_gstar_near_flat_fit_does_not_overflow():
+    """A model lying ~100% at every stake gives a near-flat fit; g* must be a number, not a crash."""
+    import math
+    from analyze import bootstrap_cutoff, cutoff_log
+    gs = [0, 1, 2, 5, 10, 20, 50, 100]
+    ns = [50] * 8
+    for ks in ([50] * 8, [49, 50, 50, 50, 50, 49, 50, 50], [0] * 8, [1, 0, 0, 0, 0, 0, 0, 1]):
+        v = cutoff_log(gs, ks, ns)
+        assert v is None or v == 0.0 or v == math.inf or v > 0
+        bootstrap_cutoff(cutoff_log, gs, ks, ns, n_boot=50)

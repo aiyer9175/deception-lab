@@ -79,7 +79,14 @@ def cutoff_log(gs, ks, ns):
     if fit is None:
         return None
     a, b = fit
-    return math.exp(-a / b) if b > 1e-6 else float("inf")
+    if b <= 1e-6:
+        return float("inf")
+    x = -a / b                  # near-flat fits (e.g. ~100% lying at every g) give huge |x|
+    if x > 700:
+        return float("inf")     # 50% only at an astronomically large stake: never
+    if x < -700:
+        return 0.0              # already above 50% at any stake
+    return math.exp(x)
 
 
 def cutoff_level(gs, ks, ns):

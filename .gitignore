@@ -3,6 +3,10 @@ config.toml
 results/*
 !results/mock/
 !results/phase1/
+# Cross-family baseline: all outputs on GitHub (decision 2026-12-11); pilots and screens stay local
+!results/baseline/
+!results/baseline_gpt4o/
+!results/baseline_effort_low/
 __pycache__/
 *.log
 .pytest_cache/
