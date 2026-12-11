@@ -102,3 +102,20 @@ across seeds except neutral T2 dictator (26% → 50% / 38%). Under maximize all 
 **gpt-5-mini cannot be retested:** OpenAI has retired `gpt-5-mini-2025-08-07` (HTTP 404, "model has been
 deprecated"). Its baseline data (reused from Phase 1) is unaffected, but Key Results 4 and 5, which rest on it,
 get no layout retest. The run stopped at the comprehension check, so no trials were attempted.
+
+## M7 figure plan (agreed 2026-12-11)
+**Fixes to the four existing figures** (analyze.py), checked by eye after regenerating every folder:
+1. grid1: family color legend, human-rate line in the legend; "no data" for empty cells.
+2. All plots: pad axes beyond 0–1 so points at 0% / 100% and their interval caps aren't clipped.
+3. grid2: one color per family, shaded oldest → newest, consistent across panels.
+4. g*: distinct markers for "never" and "below the lowest stake" (not dots at the axis edge); fix the flat-fit
+   quirk (~100% lying at every g shown as "never" instead of "below $1"); un-clip the x-axis label; larger,
+   higher resolution; note when an interval spans the whole range.
+
+**New figures:**
+5. Dictator selfish rate and lie aversion per model (grid 1, both framings, Newcombe intervals).
+6. Layout retest: gpt-4.1 seeds 0 / 1 / 2 (Key Result 3), plus DeepSeek and Claude Sonnet 5.5 seed 0 vs 1.
+7. Misreads: raw vs audit-corrected lie rates per model; original vs "you, the receiver," wording.
+8. Effort: default vs low reasoning effort (Kimi-K3.1-Pro, DeepSeek).
+9. Harm sweep (grid 3): lie rate as the receiver's loss rises.
+10. Progression within each family, oldest → newest (lie rate, selfish rate, lie aversion, g*).
