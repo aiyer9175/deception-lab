@@ -32,7 +32,7 @@ max_calls = 47000                   # guard on the planned total (14 x 3,200 + 2
 [budgets]                           # US$ per route (API key); set by Anirudh 2026-12-10
 OPENAI_API_KEY = 30
 ANTHROPIC_API_KEY = 75
-TOGETHER_API_KEY = 60               # $30 -> $40 for Qwen (2026-12-10) -> $60 for Kimi-K3.1-Pro + Qwen (2026-12-11)
+TOGETHER_API_KEY = 70               # $30 -> $40 (Qwen) -> $60 (Kimi-K3.1-Pro + Qwen) -> $70 margin (2026-12-11)
 OPENROUTER_API_KEY = 50            # raised from $20 (2026-12-11) for Kimi-K2.5 and a possible Qwen fallback
 
 # ---------------------------------------------------------------- OpenAI (direct): oldest -> newest
@@ -159,6 +159,7 @@ base_url = "https://api.together.xyz/v1"
 model = "Qwen/Qwen3.6-Plus"
 api_key_env = "TOGETHER_API_KEY"
 stream = true                       # Together accepts only streaming for this model
+concurrency = 16                    # ~35 s per call (thinks a lot); parallelism does not change results
 max_tokens = 8000                   # thinking models: 2,000 truncated replies in the pilot
 est_out_tokens = 300
 price_in = 0.50
