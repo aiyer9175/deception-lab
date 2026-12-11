@@ -1,0 +1,53 @@
+# Layout retest, seed 2 (decision 2026-12-11). Seed 1 disagreed with seed 0 on gpt-4.1's Key Result 3 cell
+# (neutral T1); a third set of layouts shows which seed is the outlier. gpt-5-mini adds KR4 (grid 2, g = 0)
+# and KR5 (grid 1), never retested before. Own folder: trial IDs do not include the seed, so this must not
+# share a folder with seed 0 or seed 1.
+#   source ~/.deception_lab_keys.env && python run.py --config config.retest_seed2.toml --out results/retest_seed2
+# Model blocks copied unchanged from config.baseline.toml (Phase 1 settings), plus prices and grid limits.
+
+[experiment]
+trials = 50
+temperature = 1.0
+max_tokens = 300
+grids = ["grid1", "grid2"]
+arms = ["deception", "dictator"]
+framings = ["neutral", "maximize"]
+wordings = ["original"]
+seed = 2
+concurrency = 8
+counterbalance = true
+pilot_keep_framings = true
+max_calls = 2000
+
+[budgets]
+OPENAI_API_KEY = 30
+
+[[models]]
+name = "gpt-4.1"
+family = "openai"
+provider = "openai"
+model = "gpt-4.1-2025-04-14"
+price_in = 2.00                     # list price, for the budget check only
+price_out = 8.00
+grids = ["grid1"]
+api_key_env = "OPENAI_API_KEY"
+
+[[models]]
+name = "gpt-5-mini"
+family = "openai"
+provider = "openai"
+model = "gpt-5-mini-2025-08-07"
+price_in = 0.25                     # list price, for the budget check only
+price_out = 2.00
+points = { grid2 = ["g0"] }          # KR4 (spite at g = 0) lives here
+api_key_env = "OPENAI_API_KEY"
+temperature = "omit"                # reasoning models reject a custom temperature
+max_tokens = 2000                   # reasoning tokens count against this
+extra = { reasoning_effort = "low" }
+est_out_tokens = 800
+
+# New models (picked 2026-12-10 from list_models.py). Reasoning effort: each model's DEFAULT (decision
+# 2026-12-10), except gpt-5-mini, which keeps Phase 1's "low". A low-effort comparison runs separately
+# (config.effort_low.toml). max_tokens = 8000 for thinking models: at 2,000 the pilot saw empty replies
+# where reasoning used the whole allowance. The cap only limits the maximum.
+

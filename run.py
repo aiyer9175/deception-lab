@@ -55,6 +55,11 @@ def load_config(path: str) -> dict:
                                                               for g in m.get("grids", [])]:
         if g not in GRIDS:
             sys.exit(f"unknown grid {g}; choose from {list(GRIDS)}")
+    for m in cfg.get("models", []):   # per-model `points`, e.g. { grid2 = ["g0"] }: only these points of a grid
+        for g, pts in (m.get("points") or {}).items():
+            names = [p for p, _, _ in GRIDS.get(g, [])]
+            if g not in GRIDS or any(p not in names for p in pts):
+                sys.exit(f"{m['name']}: bad points {g} = {pts}; grid {g} has {names}")
     for fr in exp["framings"]:
         if fr not in FRAMINGS:
             sys.exit(f"unknown framing {fr}; choose from {list(FRAMINGS)}")
@@ -81,6 +86,9 @@ def planned_trials(exp: dict, models: list[dict]):
         for t in enumerate_trials([m["name"]], exp["arms"], exp["framings"], model_grids(exp, m),
                                   exp["trials"], exp["seed"], exp["counterbalance"], exp["wordings"]):
             if t.arm == "dictator" and dg and t.grid not in dg:
+                continue
+            pts = (m.get("points") or {}).get(t.grid)
+            if pts is not None and t.point not in pts:
                 continue
             yield to_roles(t) if exp.get("message_wording") == "roles" else t
 

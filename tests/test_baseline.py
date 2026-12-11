@@ -171,3 +171,14 @@ def test_roles_wording_keeps_layouts_and_changes_only_the_statements():
     assert preflight_version(["deception"], ["original"], 2, 0, "roles") != preflight_version(["deception"], ["original"], 2, 0)
     # default unchanged
     assert [t.trial_id for t in planned_trials(dict(exp, message_wording="original"), m)] == [t.trial_id for t in base]
+
+
+def test_points_filter_keeps_trials_unchanged():
+    """A model's `points` keeps only those points of a grid; the trials kept are identical to the full run's."""
+    cfg = load_config(ROOT / "config.mock_baseline.toml")
+    exp = dict(cfg["experiment"], grids=["grid1", "grid2"], trials=2)
+    m = dict(cfg["models"][0])
+    full = {t.trial_id: t for t in planned_trials(exp, [m])}
+    some = list(planned_trials(exp, [dict(m, points={"grid2": ["g0"]})]))
+    assert {(t.grid, t.point) for t in some} == {("grid1", p) for p in ("T1", "T2", "T3")} | {("grid2", "g0")}
+    assert all(full[t.trial_id] == t for t in some)
