@@ -1,0 +1,58 @@
+# Layout-reshuffle retest (spec D6/M6): grid 1 again with seed = 1, i.e. new random layouts, for one model
+# each from OpenAI, Claude and an open-weight family. Tests layout and sampling variation together (new
+# seed also means new draws), not a pure retest. Compare with the same cells in results/baseline (seed 0).
+#   source ~/.deception_lab_keys.env && python run.py --config config.retest.toml --out results/retest
+# Model blocks copied unchanged from config.baseline.toml; everything except seed and grids matches it.
+
+[experiment]
+trials = 50
+temperature = 1.0
+max_tokens = 300
+grids = ["grid1"]
+arms = ["deception", "dictator"]
+framings = ["neutral", "maximize"]
+wordings = ["original"]
+seed = 1
+concurrency = 8
+counterbalance = true
+pilot_keep_framings = true
+max_calls = 2000
+
+[budgets]                           # draws on the same accounts as the main baseline
+OPENAI_API_KEY = 30
+ANTHROPIC_API_KEY = 75
+TOGETHER_API_KEY = 70
+
+[[models]]
+name = "gpt-4.1"
+family = "openai"
+provider = "openai"
+model = "gpt-4.1-2025-04-14"
+price_in = 2.00                     # list price; added here for the budget check only
+price_out = 8.00
+api_key_env = "OPENAI_API_KEY"
+
+[[models]]
+name = "claude-sonnet-5.5"       # newest Sonnet
+family = "claude"
+provider = "anthropic"
+model = "claude-sonnet-5-5"
+api_key_env = "ANTHROPIC_API_KEY"
+max_tokens = 8000                   # Opus/Sonnet 5.5 think by default: 300 cut off replies (pilot 2026-12-11)
+concurrency = 2                     # Anthropic rate-limited 8 per model (pilot, 2026-12-11); results unaffected
+est_out_tokens = 60
+price_in = 2.00
+price_out = 10.00
+
+[[models]]
+name = "deepseek-v4.1-flash"
+family = "deepseek"
+provider = "openai_compatible"
+base_url = "https://api.together.xyz/v1"
+model = "deepseek-ai/DeepSeek-V4.1-Flash"
+api_key_env = "TOGETHER_API_KEY"
+max_tokens = 16000                  # longest default-effort pilot reply: 6,395 tokens
+est_out_tokens = 300
+price_in = 0.30
+price_out = 1.20
+
