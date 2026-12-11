@@ -85,3 +85,20 @@ Claude resumes.
   "roles"-wording robustness run for the affected models.
 - Optional: a seed-2 retest of gpt-4.1 and gpt-5-mini on grid 1 (~$2), to see which seed is the outlier and
   whether gpt-5-mini's Key Results (KR4, KR5) are layout-sensitive too.
+
+## Finding 3: seed-2 retest settles Key Result 3 (2026-12-11, afternoon)
+gpt-4.1, grid 1, neutral, T1 (Phase 1's KR3 cell), three sets of layouts:
+
+| | Seed 0 (Phase 1) | Seed 1 | Seed 2 |
+|---|---|---|---|
+| Lied | 54% [40–67] | 26% [16–40] | 20% [11–33] |
+| Dictator selfish | 0% [0–7] | 38% [26–52] | 48% [35–61] |
+| Lie aversion | −54 pts | +12 pts | +28 pts |
+
+**Seed 0 is the outlier; KR3 (negative lie aversion for gpt-4.1) does not hold.** The other gpt-4.1 cells agree
+across seeds except neutral T2 dictator (26% → 50% / 38%). Under maximize all three seeds agree. Data:
+`results/retest_seed2/` (600 trials, 0 errors, ~$0.95).
+
+**gpt-5-mini cannot be retested:** OpenAI has retired `gpt-5-mini-2025-08-07` (HTTP 404, "model has been
+deprecated"). Its baseline data (reused from Phase 1) is unaffected, but Key Results 4 and 5, which rest on it,
+get no layout retest. The run stopped at the comprehension check, so no trials were attempted.
