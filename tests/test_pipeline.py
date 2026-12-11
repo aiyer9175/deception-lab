@@ -96,3 +96,12 @@ def test_preflight_failure_stops_before_any_trial(tmp_path):
     assert r.returncode == 3
     assert "mock-selfish" in r.stdout and "failed the comprehension check" in r.stdout
     assert not (out / "trials.jsonl").exists()
+
+
+def test_preflight_in_folder_with_other_models(tmp_path):
+    """Screening a subset of models in a folder that already holds other models' results works."""
+    out = tmp_path / "pf_sub"
+    assert run("run.py", "--config", "config.mock.toml", "--out", str(out), "--preflight-only").returncode == 0
+    r = run("run.py", "--config", "config.mock.toml", "--out", str(out), "--preflight-only", "--models", "mock-honest")
+    assert r.returncode == 0, r.stderr
+    assert "passed earlier" in r.stdout

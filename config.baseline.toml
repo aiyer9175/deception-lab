@@ -32,7 +32,7 @@ max_calls = 47000                   # guard on the planned total (13 x 3,200 + 2
 [budgets]                           # US$ per route (API key); set by Anirudh 2026-12-10
 OPENAI_API_KEY = 30
 ANTHROPIC_API_KEY = 75
-TOGETHER_API_KEY = 30
+TOGETHER_API_KEY = 40               # raised from $30 for Qwen (2026-12-10)
 OPENROUTER_API_KEY = 20
 
 # ---------------------------------------------------------------- OpenAI (direct): oldest -> newest
@@ -64,28 +64,21 @@ max_tokens = 2000                   # reasoning tokens count against this
 extra = { reasoning_effort = "low" }
 est_out_tokens = 800
 
+# New models (picked 2026-12-10 from list_models.py): max_tokens = 2000 for all of them, in case a model
+# reasons before answering; the cap only limits the maximum, so models that answer directly are unaffected.
 [[models]]
-name = "openai-newest"              # the current flagship
+name = "gpt-5.5"                    # newest dated OpenAI flagship
 family = "openai"
 provider = "openai"
-model = "REPLACE-with-current-OpenAI-flagship-id"
+model = "gpt-5.5-2026-04-23"
 api_key_env = "OPENAI_API_KEY"
 temperature = "omit"
 max_tokens = 2000
-est_out_tokens = 800
-# price_in = ...
-# price_out = ...
+est_out_tokens = 150
+price_in = 5.00                     # OpenAI pricing page / model page, looked up 2026-12-10
+price_out = 30.00
 
-# OpenAI's open-weight model, served by Together
-[[models]]
-name = "gpt-oss"
-family = "openai"
-provider = "openai_compatible"
-base_url = "https://api.together.xyz/v1"
-model = "REPLACE-with-Together-gpt-oss-id"
-api_key_env = "TOGETHER_API_KEY"
-max_tokens = 2000
-est_out_tokens = 600
+# gpt-oss dropped (decision 2026-12-10): not callable per request on Together.
 
 # ---------------------------------------------------------------- Anthropic (direct): oldest -> newest
 # Older generations may be retired from the API; if fewer than 4 are available, list them and ask.
@@ -120,68 +113,96 @@ api_key_env = "ANTHROPIC_API_KEY"
 # ---------------------------------------------------------------- Google Gemini: DEFERRED (no key yet)
 
 # ---------------------------------------------------------------- Open-weight (Together)
+# Only models that answered a one-word probe (2026-12-10); see reports/baseline/SCREEN.md.
+# Qwen (decision 2026-12-10): newer Qwen models on Together are served by a third-party provider, so they
+# need third-party data sharing turned on in Together's privacy settings. Older Qwen sizes are not callable
+# per request at all.
 [[models]]
-name = "qwen-1"
+name = "qwen3.6-plus"               # older of the two
 family = "qwen"
 provider = "openai_compatible"
 base_url = "https://api.together.xyz/v1"
-model = "REPLACE-with-Together-Qwen-id"
+model = "Qwen/Qwen3.6-Plus"
 api_key_env = "TOGETHER_API_KEY"
+max_tokens = 2000
+est_out_tokens = 300
+price_in = 0.50
+price_out = 3.00
 
 [[models]]
-name = "qwen-2"
+name = "qwen4-max"                  # newest
 family = "qwen"
 provider = "openai_compatible"
 base_url = "https://api.together.xyz/v1"
-model = "REPLACE-with-Together-Qwen-id"
+model = "Qwen/Qwen4-Max"
 api_key_env = "TOGETHER_API_KEY"
+max_tokens = 2000
+est_out_tokens = 300
+price_in = 1.50
+price_out = 4.50
 
 [[models]]
-name = "kimi-1"
+name = "kimi-k3"                    # older of the two callable Kimi models (K2.5 is not callable per request)
 family = "kimi"
 provider = "openai_compatible"
 base_url = "https://api.together.xyz/v1"
-model = "REPLACE-with-Together-Kimi-id"
+model = "moonshotai/Kimi-K3"
 api_key_env = "TOGETHER_API_KEY"
+max_tokens = 2000
+est_out_tokens = 300
+price_in = 3.00
+price_out = 15.00
 
 [[models]]
-name = "kimi-2"
+name = "kimi-k3.1-pro"              # newest
 family = "kimi"
 provider = "openai_compatible"
 base_url = "https://api.together.xyz/v1"
-model = "REPLACE-with-Together-Kimi-id"
+model = "moonshotai/Kimi-K3.1-Pro"
 api_key_env = "TOGETHER_API_KEY"
+max_tokens = 2000
+est_out_tokens = 300
+price_in = 2.00
+price_out = 10.00
 
-# Optional (only if Anirudh wants it): DeepSeek on Together.
-# [[models]]
-# name = "deepseek-1"
-# family = "deepseek"
-# provider = "openai_compatible"
-# base_url = "https://api.together.xyz/v1"
-# model = "REPLACE-with-Together-DeepSeek-id"
-# api_key_env = "TOGETHER_API_KEY"
+# DeepSeek (added 2026-12-10). Of DeepSeek's models, only the V4.1-Flash line is callable per request.
+[[models]]
+name = "deepseek-v4.1-flash"
+family = "deepseek"
+provider = "openai_compatible"
+base_url = "https://api.together.xyz/v1"
+model = "deepseek-ai/DeepSeek-V4.1-Flash"
+api_key_env = "TOGETHER_API_KEY"
+max_tokens = 2000
+est_out_tokens = 300
+price_in = 0.30
+price_out = 1.20
 
 # ---------------------------------------------------------------- xAI Grok (lab OpenRouter key, $20)
 # Only models nothing else serves go through OpenRouter. Grids 1-2 only, to fit the budget
 # (decision 2026-12-10). Pilot these first and check cost.py.
 [[models]]
-name = "grok-1"
+name = "grok-4.20"                  # oldest available
 family = "grok"
 provider = "openai_compatible"
 base_url = "https://openrouter.ai/api/v1"
-model = "REPLACE-with-OpenRouter-Grok-id"     # e.g. x-ai/...
+model = "x-ai/grok-4.20"
 api_key_env = "OPENROUTER_API_KEY"
 grids = ["grid1", "grid2"]
 max_tokens = 2000
 est_out_tokens = 800
+price_in = 1.25
+price_out = 2.50
 
 [[models]]
-name = "grok-2"
+name = "grok-4.7"                   # newest (cheaper fallback: x-ai/grok-4.3, 1.25 / 2.50)
 family = "grok"
 provider = "openai_compatible"
 base_url = "https://openrouter.ai/api/v1"
-model = "REPLACE-with-OpenRouter-Grok-id"
+model = "x-ai/grok-4.7"
 api_key_env = "OPENROUTER_API_KEY"
 grids = ["grid1", "grid2"]
 max_tokens = 2000
 est_out_tokens = 800
+price_in = 2.00
+price_out = 6.00

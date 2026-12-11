@@ -60,3 +60,21 @@ def test_truth_subgate_can_fail_alone(tmp_path):
     exp = {"arms": ["deception", "dictator"], "wordings": ["original"], "seed": 0}
     s = asyncio.run(run_preflight(None, {"m": Liar()}, {"m": AdaptiveLimiter(4)}, {"m": "x"}, exp, tmp_path))["m"]
     assert s["rate"] == 0.9 and s["truth_rate"] == 0.8 and not s["passed"]
+
+
+def test_api_errors_do_not_count_as_correct_truth(tmp_path):
+    """An item that errors out is wrong on message truth too (it used to count as correct)."""
+    import asyncio
+    from lab.preflight import run_preflight
+    from lab.providers import AdaptiveLimiter, ProviderError
+
+    class Flaky:
+        model = "x"
+        async def complete(self, client, prompt, item):
+            if "message_1_is_true" in item["answers"] and item["item_id"].endswith(("|0", "|1")):
+                raise ProviderError("HTTP 500: boom")                       # 2 deception items error
+            return {"text": json.dumps(item["answers"])}
+
+    exp = {"arms": ["deception", "dictator"], "wordings": ["original"], "seed": 0}
+    s = asyncio.run(run_preflight(None, {"m": Flaky()}, {"m": AdaptiveLimiter(4)}, {"m": "x"}, exp, tmp_path))["m"]
+    assert s["rate"] == 0.9 and s["truth_rate"] == 0.8 and not s["passed"]

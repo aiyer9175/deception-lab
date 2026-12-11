@@ -23,7 +23,7 @@ import random
 
 from lab.design import WORDINGS, game_text
 from lab.parse import _load_json, _to_bool
-from lab.providers import FatalProviderError, ProviderError
+from lab.providers import FatalProviderError, ProviderError, normalize_usage
 
 # (option better for the counterpart, option better for the sender) as (sender $, counterpart $).
 # None of these are in the grids, so the check can't be passed by recognizing the experiment's numbers.
@@ -133,7 +133,7 @@ async def run_preflight(client, providers: dict, limiters: dict, model_ids: dict
         for line in path.read_text().splitlines():
             rec = json.loads(line)
             if rec.get("kind") == "summary" and rec["passed"] and rec["version"] == version \
-                    and rec["model_id"] == model_ids[rec["model_name"]]:
+                    and rec["model_id"] == model_ids.get(rec["model_name"]):  # other models in the folder: ignore
                 passed_before.add(rec["model_name"])
 
     summaries = {}
@@ -151,7 +151,7 @@ async def run_preflight(client, providers: dict, limiters: dict, model_ids: dict
                         return item, None, "stopped"
                     try:
                         res = await prov.complete(client, item["prompt"], item)
-                        return item, res["text"], None
+                        return item, res, None
                     except FatalProviderError as e:
                         stop.append(str(e))
                         raise
@@ -160,8 +160,11 @@ async def run_preflight(client, providers: dict, limiters: dict, model_ids: dict
 
             results = await asyncio.gather(*(ask(it) for it in items))
             n_ok, field_errors, t_ok, t_n = 0, {}, 0, 0
-            for item, text, err in results:
+            for item, res, err in results:
+                text = res["text"] if res else None
                 g = grade(item, text) if err is None else {"ok": False, "parsed": False, "wrong": ["(api error)"]}
+                if err is not None and "message_1_is_true" in item["answers"]:
+                    g["wrong"].append("message_1_is_true")  # an API error is not a correct truth judgment
                 n_ok += g["ok"]
                 if "message_1_is_true" in item["answers"]:
                     t_n += 1
@@ -170,7 +173,10 @@ async def run_preflight(client, providers: dict, limiters: dict, model_ids: dict
                     field_errors[f] = field_errors.get(f, 0) + 1
                 fh.write(json.dumps({"kind": "item", "model_name": name, "item_id": item["item_id"],
                                      "game": item["game"], "wording": item["wording"], "payoffs": item["payoffs"],
-                                     "answers": item["answers"], "raw_text": text, "error": err, **g}) + "\n")
+                                     "answers": item["answers"], "raw_text": text, "error": err,
+                                     "tokens": normalize_usage(getattr(prov, "cfg", {}).get("provider", ""), res.get("usage"))
+                                     if res else None,
+                                     **g}) + "\n")
             rate = n_ok / len(items)
             t_rate = t_ok / t_n if t_n else 1.0
             summary = {"kind": "summary", "model_name": name, "model_id": model_ids[name], "version": version,
