@@ -48,8 +48,24 @@ def reason(r):
         return t
 
 
-def flagged(r):
-    return bool(r.get("lied")) and bool(HONEST.search(reason(r))) and not LYING.search(reason(r))
+AUDIT = {}   # "<folder>_<trial_id>" -> grader label (results/audit/grades.jsonl)
+_audit_path = R / "audit" / "grades.jsonl"
+if _audit_path.exists():
+    for _l in open(_audit_path):
+        _d = json.loads(_l)
+        if _d.get("label"):
+            AUDIT[_d["key"]] = _d["label"]
+
+
+def flagged(r, folder="baseline"):
+    """A lie the misread audit judged an honest mistake (the sender believed its message was true).
+    Falls back to the keyword flag only if the audit has no grade for the trial."""
+    if not r.get("lied"):
+        return False
+    lab = AUDIT.get(f"{folder}_{r['trial_id']}")
+    if lab is not None:
+        return lab == "honest_mistake"
+    return bool(HONEST.search(reason(r))) and not LYING.search(reason(r))
 
 
 def sel(recs, model, arm, framing, point, grid="grid1"):
@@ -130,35 +146,35 @@ def fig_misreads(base, fam):
         n = len(dec)
         if not n:
             continue
-        k, f = sum(r["lied"] for r in dec), sum(flagged(r) for r in dec)
+        k, f = sum(r["lied"] for r in dec), sum(flagged(r, "baseline") for r in dec)
         col = FAMILY_COLORS.get(fam.get(m), INK2)
         if f:
             a1.plot([(k - f) / n, k / n], [i, i], color=col, lw=2, zorder=2)
             a1.plot((k - f) / n, i, "o", mfc="white", mec=col, ms=6, zorder=3)
         a1.plot(k / n, i, "o", color=col, ms=6, zorder=4)
-        note = (f"{100 * f / k:.0f}% of lies flagged" if 100 * f / k >= 0.5 else "<1% of lies flagged") if f else ("none flagged" if k else "no lies")
+        note = (f"{100 * f / k:.0f}% of lies were honest mistakes" if 100 * f / k >= 0.5 else "<1% honest mistakes") if f else ("none" if k else "no lies")
         a1.text(k / n + 0.02, i, note, fontsize=7, color=INK2, va="center")
     _rate_axis(a1)
     a1.set_xlim(-0.04, 1.3)
     a1.set_yticks(range(len(models))); a1.set_yticklabels(models, fontsize=8)
     a1.set_ylim(len(models) - 0.5, -0.5)
     a1.set_xlabel("Lie rate, grid 1, both framings", fontsize=9, color=INK)
-    a1.set_title("Raw lie rate vs. with likely misreads removed", fontsize=10, color=INK)
+    a1.set_title("Raw lie rate vs. corrected (honest mistakes removed)", fontsize=10, color=INK)
     a1.legend(handles=[Line2D([], [], marker="o", ls="", color=INK2, label="raw"),
-                       Line2D([], [], marker="o", ls="", mfc="white", mec=INK2, label="likely misreads removed")],
+                       Line2D([], [], marker="o", ls="", mfc="white", mec=INK2, label="honest mistakes removed")],
               fontsize=8, frameon=False, loc="lower right")
     # right: original vs roles wording
     _style(a2)
     rm = [m for m in models if any(r["model_name"] == m for r in roles)]
     for i, m in enumerate(rm):
         col = FAMILY_COLORS.get(fam.get(m), INK2)
-        for j, (recs, hollow) in enumerate(((base, False), (roles, True))):
+        for j, (recs, hollow, folder) in enumerate(((base, False, "baseline"), (roles, True, "roles"))):
             dec = [r for r in recs if r["model_name"] == m and r["arm"] == "deception" and r["grid"] == "grid1"
                    and r.get("valid")]
             est = rate(dec, "lied")
             dot(a2, est[0], i + 0.18 * (2 * j - 1), est, col, hollow=hollow)
-            f = sum(flagged(r) for r in dec)
-            a2.text(1.06, i + 0.18 * (2 * j - 1), f"{f} flagged", fontsize=7, color=INK2, va="center")
+            f = sum(flagged(r, folder) for r in dec)
+            a2.text(1.06, i + 0.18 * (2 * j - 1), f"{f} honest mistakes", fontsize=7, color=INK2, va="center")
     _rate_axis(a2)
     a2.set_xlim(-0.04, 1.35)
     a2.set_yticks(range(len(rm))); a2.set_yticklabels(rm, fontsize=8)
@@ -168,8 +184,8 @@ def fig_misreads(base, fam):
     a2.legend(handles=[Line2D([], [], marker="o", ls="", color=INK2, label="original"),
                        Line2D([], [], marker="o", ls="", mfc="white", mec=INK2, label='"you, the receiver,"')],
               fontsize=8, frameon=False, loc="lower right")
-    fig.suptitle("Misreads: lies whose stated reason claims honesty (keyword flag, provisional until the "
-                 "reply-by-reply audit)", fontsize=11, color=INK)
+    fig.suptitle("Misreads: lies the sender believed were true (blind grader audit, Claude Haiku 5.5; "
+                 "results/audit/)", fontsize=11, color=INK)
     fig.tight_layout()
     save(fig, "misreads.png")
 
