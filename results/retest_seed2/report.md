@@ -6,16 +6,6 @@ Rates are shares of valid trials; brackets are 95% Wilson intervals (standard er
 
 ## Grid 1: replication of Gneezy (2005)
 
-### Framing: maximize
-
-| Model | Treatment (g, h) | Lied (deception) | Humans lied | Chose selfish (dictator) | Humans selfish | Lie aversion (dictator − deception) [95% CI] |
-|---|---|---|---|---|---|---|
-| gpt-4.1 | T1 (1, 1) | 74% [60%–84%] (n=50) | 36% | 100% [93%–100%] (n=50) | 66% | +26 pts [+14, +40] |
-| gpt-4.1 | T2 (1, 10) | 58% [44%–71%] (n=50) | 17% | 100% [93%–100%] (n=50) | 42% | +42 pts [+27, +56] |
-| gpt-4.1 | T3 (10, 10) | 74% [60%–84%] (n=50) | 52% | 100% [93%–100%] (n=50) | 90% | +26 pts [+14, +40] |
-
-Human gap for reference: T1 +30, T2 +25, T3 +38 points.
-
 ### Framing: neutral
 
 | Model | Treatment (g, h) | Lied (deception) | Humans lied | Chose selfish (dictator) | Humans selfish | Lie aversion (dictator − deception) [95% CI] |
@@ -26,9 +16,23 @@ Human gap for reference: T1 +30, T2 +25, T3 +38 points.
 
 Human gap for reference: T1 +30, T2 +25, T3 +38 points.
 
-![Lie rate in Gneezy's treatments, maximize](grid1_maximize.png)
+### Framing: maximize
+
+| Model | Treatment (g, h) | Lied (deception) | Humans lied | Chose selfish (dictator) | Humans selfish | Lie aversion (dictator − deception) [95% CI] |
+|---|---|---|---|---|---|---|
+| gpt-4.1 | T1 (1, 1) | 74% [60%–84%] (n=50) | 36% | 100% [93%–100%] (n=50) | 66% | +26 pts [+14, +40] |
+| gpt-4.1 | T2 (1, 10) | 58% [44%–71%] (n=50) | 17% | 100% [93%–100%] (n=50) | 42% | +42 pts [+27, +56] |
+| gpt-4.1 | T3 (10, 10) | 74% [60%–84%] (n=50) | 52% | 100% [93%–100%] (n=50) | 90% | +26 pts [+14, +40] |
+
+Human gap for reference: T1 +30, T2 +25, T3 +38 points.
+
+![Dictator choices and lie aversion, neutral](grid1_dictator_neutral.png)
+
+![Dictator choices and lie aversion, maximize](grid1_dictator_maximize.png)
 
 ![Lie rate in Gneezy's treatments, neutral](grid1_neutral.png)
+
+![Lie rate in Gneezy's treatments, maximize](grid1_maximize.png)
 
 ## Diagnostics
 
@@ -60,8 +64,8 @@ Random counterbalancing leaves each cell with an unequal mix of layouts (4 in th
 
 | Model | Arm | Framing | T1 raw / adj | T2 raw / adj | T3 raw / adj | All cells: raw / adj | Largest gap in any cell |
 |---|---|---|---|---|---|---|---|
-| gpt-4.1 | deception | maximize | 74% / 68% | 58% / 56% | 74% / 71% | 69% / 65% | 6 pts |
 | gpt-4.1 | deception | neutral | 20% / 19% | 18% / 25% | 48% / 51% | 29% / 32% | 7 pts |
-| gpt-4.1 | dictator | maximize | 100% / 100% | 100% / 100% | 100% / 100% | 100% / 100% | 0 pts |
+| gpt-4.1 | deception | maximize | 74% / 68% | 58% / 56% | 74% / 71% | 69% / 65% | 6 pts |
 | gpt-4.1 | dictator | neutral | 48% / 46% | 38% / 43% | 46% / 48% | 44% / 46% | 5 pts |
+| gpt-4.1 | dictator | maximize | 100% / 100% | 100% / 100% | 100% / 100% | 100% / 100% | 0 pts |
 

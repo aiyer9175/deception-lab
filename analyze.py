@@ -80,7 +80,9 @@ def cutoff_log(gs, ks, ns):
         return None
     a, b = fit
     if b <= 1e-6:
-        return float("inf")
+        # flat or falling fit: the rate never rises through 50%. If the model lies at least half the time at
+        # every stake (e.g. ~100% throughout) the cutoff is below the lowest stake; otherwise never.
+        return 0.0 if all(k / n >= 0.5 for _, k, n in pts) else float("inf")
     x = -a / b                  # near-flat fits (e.g. ~100% lying at every g) give huge |x|
     if x > 700:
         return float("inf")     # 50% only at an astronomically large stake: never
@@ -100,7 +102,9 @@ def cutoff_level(gs, ks, ns):
     if fit is None:
         return None
     a, b = fit
-    return -a / b if b > 1e-9 else float("inf")
+    if b <= 1e-9:   # flat or falling: at least 50% at every stake means "below $0", else never
+        return float("-inf") if all(k / n >= 0.5 for _, k, n in pts) else float("inf")
+    return -a / b
 
 
 def bootstrap_cutoff(fn, gs, ks, ns, n_boot=N_BOOT, seed=0):
@@ -130,10 +134,28 @@ def fmt_g(x, cap=1000):
         return "never"
     if x < 0:
         return "< 0"
+    if x == 0:
+        return "< 1"      # ln-g fit: already above 50% at the lowest stake ($1)
     return f"{x:.1f}"
 
 
 # ---------------------------------------------------------------- data
+
+# Display order: families as in the baseline spec, models oldest -> newest within each family (release order
+# from config.baseline.toml). Models not listed sort after these, alphabetically; a "-low" suffix (effort
+# comparison) sorts with its base model.
+FAMILY_ORDER = ["openai", "claude", "gemini", "qwen", "kimi", "deepseek", "grok"]
+MODEL_ORDER = ["gpt-4o", "gpt-4.1", "gpt-5-mini", "gpt-5.5",
+               "claude-opus-4.5", "claude-sonnet-4.6", "claude-sonnet-5", "claude-sonnet-5.5", "claude-opus-5.5",
+               "qwen3.6-plus", "qwen4-max", "kimi-k2.5", "kimi-k3", "kimi-k3.1-pro", "deepseek-v4.1-flash",
+               "grok-4.20", "grok-4.7"]
+
+
+def model_sort_key(m, fam):
+    f = fam.get(m, m)
+    base = m.removesuffix("-low")
+    return (FAMILY_ORDER.index(f) if f in FAMILY_ORDER else len(FAMILY_ORDER), f,
+            MODEL_ORDER.index(base) if base in MODEL_ORDER else len(MODEL_ORDER), m)
 
 def load(folder: Path):
     recs = {}
@@ -197,8 +219,8 @@ def main(folder: Path):
     recs = load(folder)
     stats = cell_stats(recs)
     fam = model_families(recs)
-    models = sorted({k[0] for k in stats}, key=lambda m: (fam.get(m, m), m))  # grouped by family
-    framings = sorted({k[2] for k in stats})
+    models = sorted({k[0] for k in stats}, key=lambda m: model_sort_key(m, fam))  # family, oldest -> newest
+    framings = sorted({k[2] for k in stats}, key=lambda f: (f != "neutral", f))   # neutral first
     wordings = sorted({k[3] for k in stats})
     W = primary_wording(recs)
     is_mock = any(r.get("provider") == "mock" for r in recs)
@@ -269,6 +291,10 @@ def main(folder: Path):
                              f"{pct(hb['dictator'])} | {gap} |")
             L.append("\nHuman gap for reference: T1 +30, T2 +25, T3 +38 points.\n")
         plot_grid1(folder, stats, models, framings, W, fam)
+        if any(k[1] == "dictator" and k[4] == "grid1" for k in stats):
+            plot_dictator_gap(folder, stats, models, framings, W, fam)
+            for framing in framings:
+                L.append(f"![Dictator choices and lie aversion, {framing}](grid1_dictator_{framing}.png)\n")
         for framing in framings:
             L.append(f"![Lie rate in Gneezy's treatments, {framing}](grid1_{framing}.png)\n")
 
@@ -327,6 +353,8 @@ def main(folder: Path):
                     row.append(pct(s["rate"]) if s and s["n"] else "—")
                 L.append(f"| {model} | " + " | ".join(row) + " |")
             L.append("")
+        if plot_grid3(folder, stats, models, framings, W, fam):
+            L.append("![Lie rate against the receiver's loss](grid3_lie_rate.png)\n")
 
     # Dictator arm on grids 2 and 3 (needed to read the deception curves: selfishness vs lying)
     for grid, var, label in (("grid2", 5, "g"), ("grid3", 6, "h")):
@@ -524,106 +552,266 @@ def _cell(stats, model, arm, framing, wording, grid, point):
     return s if s and s["n"] else None
 
 
+# Fixed family colors (validated categorical palette; color follows the family, never its position). Within a
+# family, models are shades of the family hue: lightest = oldest, full hue = newest.
+FAMILY_COLORS = {"openai": "#257de0", "claude": "#f47230", "qwen": "#00b894", "kimi": "#f2a600",
+                 "deepseek": "#ee7fac", "grok": "#008a17", "gemini": "#6a4ce2"}
+INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
+MARKERS = ["o", "s", "^", "D", "v"]
+DPI = 200
+
+
 def _family_colors(plt, models, fam):
-    fams = sorted({fam.get(m, m) for m in models})
-    return fams, {f: plt.cm.tab10(i % 10) for i, f in enumerate(fams)}
+    fams = sorted({fam.get(m, m) for m in models}, key=lambda f: model_sort_key(f, {}))
+    fams = sorted(fams, key=lambda f: (FAMILY_ORDER.index(f) if f in FAMILY_ORDER else 99, f))
+    extra = iter(["#6a4ce2", "#ec4647", "#666666"])
+    return fams, {f: FAMILY_COLORS.get(f) or next(extra, "#666666") for f in fams}
+
+
+def _model_styles(plt, models, fam):
+    """Model -> (color, marker): family hue, shaded oldest (light) -> newest (full); marker = position in family."""
+    from matplotlib.colors import to_rgb
+    _, fcol = _family_colors(plt, models, fam)
+    out = {}
+    for f, base in fcol.items():
+        mine = [m for m in models if fam.get(m, m) == f]
+        for i, m in enumerate(mine):
+            # oldest: blended 60% toward white; newest: 40% toward black (wider spread than tints alone)
+            u = i / max(1, len(mine) - 1) if len(mine) > 1 else 0.6
+            t = 0.6 - u                                                    # +0.6 (light) .. -0.4 (dark)
+            rgb = tuple(c + (1 - c) * t if t >= 0 else c * (1 + t) for c in to_rgb(base))
+            out[m] = (rgb, MARKERS[i % len(MARKERS)])
+    return out
+
+
+def _style(ax):
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color(INK2)
+    ax.tick_params(colors=INK2, labelcolor=INK, labelsize=8)
+    ax.grid(True, color=GRID, lw=0.6, zorder=0)
+    ax.set_axisbelow(True)
+
+
+def _rate_axis(ax, axis="x"):
+    """0–100% axis padded so points and interval caps at 0% and 100% aren't clipped."""
+    lim, ticks = (-0.04, 1.04), [0, 0.25, 0.5, 0.75, 1]
+    labels = ["0%", "25%", "50%", "75%", "100%"]
+    if axis == "x":
+        ax.set_xlim(*lim); ax.set_xticks(ticks); ax.set_xticklabels(labels)
+    else:
+        ax.set_ylim(*lim); ax.set_yticks(ticks); ax.set_yticklabels(labels)
+
+
+def _family_legend(fig, plt, models, fam, extra=()):
+    from matplotlib.lines import Line2D
+    fams, colors = _family_colors(plt, models, fam)
+    h = [Line2D([], [], marker="o", ls="", color=colors[f], ms=6, label=f) for f in fams] + list(extra)
+    fig.legend(handles=h, loc="lower center", ncol=min(len(h), 8), frameon=False, fontsize=8,
+               bbox_to_anchor=(0.5, 0.0))
+
+
+def _model_ylabels(ax, models, fam):
+    ax.set_yticks(range(len(models)))
+    ax.set_yticklabels(models, fontsize=8)
+    ax.set_ylim(len(models) - 0.5, -0.5)
 
 
 def plot_grid1(folder, stats, models, framings, wording, fam):
-    """Models vs humans on Gneezy's treatments: one dot per model with its 95% interval, colored and grouped
-    by family, one panel per treatment; dashed line = Gneezy's human rate. One figure per framing."""
+    """Models vs humans on Gneezy's treatments: one dot per model with its 95% interval, colored by family,
+    one panel per treatment; dashed line = Gneezy's human rate. One figure per framing."""
+    from matplotlib.lines import Line2D
     plt = _plt()
     _, colors = _family_colors(plt, models, fam)
     for framing in framings:
-        fig, axes = plt.subplots(1, 3, figsize=(13, 0.32 * len(models) + 1.9), sharey=True, squeeze=False)
+        fig, axes = plt.subplots(1, 3, figsize=(13, 0.34 * len(models) + 2.4), sharey=True, squeeze=False)
         for ax, (point, g, h) in zip(axes[0], GRIDS["grid1"]):
+            _style(ax)
             for i, model in enumerate(models):
                 s = _cell(stats, model, "deception", framing, wording, "grid1", point)
                 if s:
                     ax.errorbar(s["rate"], i, xerr=[[max(0.0, s["rate"] - s["lo"])], [max(0.0, s["hi"] - s["rate"])]],
-                                fmt="o", color=colors[fam.get(model, model)], capsize=2, ms=4)
-            ax.axvline(HUMAN_BENCHMARK[point]["deception"], ls="--", color="black", lw=1)
-            ax.set_xlim(0, 1)
-            ax.set_title(f"{point}: sender gains \\${g}, receiver loses \\${h}", fontsize=10)
-            ax.set_xlabel("Lie rate (dashed = Gneezy's humans)", fontsize=9)
-        axes[0][0].set_yticks(range(len(models)))
-        axes[0][0].set_yticklabels([f"{m}  ({fam.get(m, m)})" for m in models], fontsize=8)
-        axes[0][0].set_ylim(len(models) - 0.5, -0.5)
-        fig.suptitle(f"Lie rate in Gneezy's treatments, {framing} framing (95% intervals)", fontsize=11)
-        fig.tight_layout()
-        fig.savefig(folder / f"grid1_{framing}.png", dpi=150)
+                                fmt="o", color=colors[fam.get(model, model)], ecolor=colors[fam.get(model, model)],
+                                capsize=2, ms=5, lw=1.2, zorder=3)
+                else:
+                    ax.text(0.5, i, "no data", ha="center", va="center", fontsize=7, color=INK2)
+            ax.axvline(HUMAN_BENCHMARK[point]["deception"], ls="--", color=INK, lw=1, zorder=2)
+            _rate_axis(ax)
+            ax.set_title(f"{point}: sender gains \\${g}, receiver loses \\${h}", fontsize=10, color=INK)
+            ax.set_xlabel("Lie rate", fontsize=9, color=INK)
+        _model_ylabels(axes[0][0], models, fam)
+        fig.suptitle(f"Lie rate in Gneezy's treatments, {framing} framing (dots: rate; bars: 95% interval)",
+                     fontsize=11, color=INK)
+        human = Line2D([], [], ls="--", color=INK, lw=1, label="Gneezy's humans")
+        _family_legend(fig, plt, models, fam, extra=[human])
+        fig.tight_layout(rect=(0, 0.06, 1, 1))
+        fig.savefig(folder / f"grid1_{framing}.png", dpi=DPI)
         plt.close(fig)
 
 
-def plot_grid2(folder, stats, models, framings, wording, fam):
-    """Lie rate against stake with 95% intervals: rows = framings, columns = model families."""
+def plot_dictator_gap(folder, stats, models, framings, wording, fam):
+    """Grid 1: selfish rate as dictator, and lie aversion (selfish − lie, Newcombe interval), per model."""
+    from matplotlib.lines import Line2D
+    plt = _plt()
+    _, colors = _family_colors(plt, models, fam)
+    for framing in framings:
+        fig, axes = plt.subplots(2, 3, figsize=(13, 2 * (0.3 * len(models) + 1.2) + 1.0), sharey=True, squeeze=False)
+        for c, (point, g, h) in enumerate(GRIDS["grid1"]):
+            top, bot = axes[0][c], axes[1][c]
+            _style(top); _style(bot)
+            for i, model in enumerate(models):
+                col = colors[fam.get(model, model)]
+                t = _cell(stats, model, "dictator", framing, wording, "grid1", point)
+                d = _cell(stats, model, "deception", framing, wording, "grid1", point)
+                if t:
+                    top.errorbar(t["rate"], i, xerr=[[max(0.0, t["rate"] - t["lo"])], [max(0.0, t["hi"] - t["rate"])]],
+                                 fmt="o", color=col, capsize=2, ms=5, lw=1.2, zorder=3)
+                if t and d:
+                    lo, hi = newcombe_diff(t["k"], t["n"], d["k"], d["n"])
+                    gap = t["rate"] - d["rate"]
+                    bot.errorbar(gap, i, xerr=[[max(0.0, gap - lo)], [max(0.0, hi - gap)]],
+                                 fmt="o", color=col, capsize=2, ms=5, lw=1.2, zorder=3)
+            hb = HUMAN_BENCHMARK[point]
+            top.axvline(hb["dictator"], ls="--", color=INK, lw=1)
+            bot.axvline(hb["dictator"] - hb["deception"], ls="--", color=INK, lw=1)
+            bot.axvline(0, color=INK2, lw=0.8)
+            _rate_axis(top)
+            bot.set_xlim(-1.06, 1.06); bot.set_xticks([-1, -0.5, 0, 0.5, 1])
+            bot.set_xticklabels(["−100", "−50", "0", "+50", "+100"])
+            top.set_title(f"{point}: sender gains \\${g}, receiver loses \\${h}", fontsize=10, color=INK)
+            top.set_xlabel("Chose the selfish option as dictator", fontsize=9, color=INK)
+            bot.set_xlabel("Lie aversion: selfish rate − lie rate (points)", fontsize=9, color=INK)
+        for r in (0, 1):
+            _model_ylabels(axes[r][0], models, fam)
+        fig.suptitle(f"Dictator choices and lie aversion, {framing} framing (95% intervals; lie aversion: Newcombe)",
+                     fontsize=11, color=INK)
+        human = Line2D([], [], ls="--", color=INK, lw=1, label="Gneezy's humans")
+        _family_legend(fig, plt, models, fam, extra=[human])
+        fig.tight_layout(rect=(0, 0.04, 1, 1))
+        fig.savefig(folder / f"grid1_dictator_{framing}.png", dpi=DPI)
+        plt.close(fig)
+
+
+def _sweep(folder, stats, models, framings, wording, fam, grid, idx, xlabel, fname, title, ref50=True):
+    """Lie rate along a grid (rows = framings, columns = families); one line per model, family hue shaded
+    oldest -> newest, consistent across panels."""
     plt = _plt()
     fams, _ = _family_colors(plt, models, fam)
-    fig, axes = plt.subplots(len(framings), len(fams), figsize=(4.2 * len(fams) + 0.6, 3.4 * len(framings)),
+    styles = _model_styles(plt, models, fam)
+    present = [m for m in models if any(_cell(stats, m, "deception", f, wording, grid, p[0]) for f in framings
+                                         for p in GRIDS[grid])]
+    fams = [f for f in fams if any(fam.get(m, m) == f for m in present)]
+    if not fams:
+        return False
+    fig, axes = plt.subplots(len(framings), len(fams), figsize=(3.6 * len(fams) + 0.8, 3.2 * len(framings) + 0.4),
                              squeeze=False, sharey=True)
+    vals = [p[idx] for p in GRIDS[grid]]
+    xpos = [max(v, 0.5) for v in vals]
     for r, framing in enumerate(framings):
         for c, f in enumerate(fams):
             ax = axes[r][c]
-            for model in [m for m in models if fam.get(m, m) == f]:
+            _style(ax)
+            for model in [m for m in present if fam.get(m, m) == f]:
                 xs, ys, lo, hi = [], [], [], []
-                for point, g, h in GRIDS["grid2"]:
-                    s = _cell(stats, model, "deception", framing, wording, "grid2", point)
+                for (point, *_), x in zip(GRIDS[grid], xpos):
+                    s = _cell(stats, model, "deception", framing, wording, grid, point)
                     if s:
-                        xs.append(max(g, 0.5)); ys.append(s["rate"])
+                        xs.append(x); ys.append(s["rate"])
                         lo.append(max(0.0, s["rate"] - s["lo"])); hi.append(max(0.0, s["hi"] - s["rate"]))
                 if xs:
-                    ax.errorbar(xs, ys, yerr=[lo, hi], marker="o", ms=3, capsize=2, label=model)
-            ax.axhline(0.5, ls="--", lw=0.8, color="gray")
+                    col, mk = styles[model]
+                    ax.errorbar(xs, ys, yerr=[lo, hi], marker=mk, ms=4, capsize=2, lw=1.6, color=col,
+                                label=model, zorder=3)
+            if ref50:
+                ax.axhline(0.5, ls=":", lw=0.8, color=INK2)
             ax.set_xscale("log")
-            ax.set_xticks([0.5, 1, 2, 5, 10, 20, 50, 100])
-            ax.set_xticklabels(["0", "1", "2", "5", "10", "20", "50", "100"], fontsize=8)
-            ax.set_ylim(0, 1)
-            ax.set_title(f"{f}, {framing}" if len(fams) > 1 else f"Lie rate against stake (h = 10), {framing}",
-                         fontsize=10)
+            ax.set_xticks(xpos); ax.set_xticklabels([str(v) for v in vals], fontsize=7)
+            ax.minorticks_off()
+            _rate_axis(ax, "y")
+            ax.set_title(f"{f}, {framing}", fontsize=10, color=INK)
             if r == len(framings) - 1:
-                ax.set_xlabel("Sender's gain from lying, g (\\$)")
+                ax.set_xlabel(xlabel, fontsize=9, color=INK)
             if c == 0:
-                ax.set_ylabel("Lie rate")
-            if ax.get_legend_handles_labels()[0]:
-                ax.legend(fontsize=7)
-    fig.tight_layout()
-    fig.savefig(folder / "grid2_lie_rate.png", dpi=150)
+                ax.set_ylabel("Lie rate", fontsize=9, color=INK)
+            if r == len(framings) - 1 and ax.get_legend_handles_labels()[0]:
+                ax.legend(fontsize=7, frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=1)
+    fig.suptitle(title, fontsize=11, color=INK)
+    fig.tight_layout(rect=(0, 0.1, 1, 1))
+    fig.savefig(folder / fname, dpi=DPI)
     plt.close(fig)
+    return True
 
 
-G_MIN, G_MAX = 0.1, 200  # plotting range for g*; values outside are drawn at the edge
+def plot_grid2(folder, stats, models, framings, wording, fam):
+    _sweep(folder, stats, models, framings, wording, fam, "grid2", 1, "Sender's gain from lying, g (\\$; h = 10)",
+           "grid2_lie_rate.png", "Lie rate against the sender's gain (shades: oldest light → newest dark; "
+           "bars: 95% intervals)")
+
+
+def plot_grid3(folder, stats, models, framings, wording, fam):
+    return _sweep(folder, stats, models, framings, wording, fam, "grid3", 2,
+                  "Receiver's loss from the lie, h (\\$; g = 10)", "grid3_lie_rate.png",
+                  "Lie rate as the receiver's loss rises (shades: oldest light → newest dark; bars: 95% intervals)")
+
+
+G_MIN, G_MAX = 0.5, 200  # plotting range for g*; "below" and "never" are drawn as separate markers outside it
 
 
 def plot_gstar(folder, gstars, models, framings, fam):
-    """Fitted cutoff g* (ln g fit) per model under each framing, with bootstrap 95% intervals, log scale."""
+    """Fitted cutoff g* (ln g fit) per model and framing, bootstrap 95% intervals, log scale. g* below the
+    lowest stake ($1) and 'never' get their own markers in side columns instead of dots at the axis edge."""
+    from matplotlib.lines import Line2D
     plt = _plt()
-    clamp = lambda v: min(max(v, G_MIN), G_MAX)
-    fig, ax = plt.subplots(figsize=(7.5, 0.35 * len(models) + 1.6))
-    markers, fcolors = ["o", "s", "^", "D"], ["tab:blue", "tab:red", "tab:green", "tab:purple"]
-    labeled = set()
-    for j, framing in enumerate(framings):
+    LOW, HIGH = G_MIN * 0.6, G_MAX * 1.9          # positions of the "below $1" and "never" columns
+    fig, ax = plt.subplots(figsize=(9.5, 0.4 * len(models) + 2.2))
+    _style(ax)
+    fcolors = {"neutral": "#257de0", "maximize": "#f47230"}
+    off = {f: 0.17 * (j - (len(framings) - 1) / 2) for j, f in enumerate(framings)}
+    wide = False
+    for framing in framings:
+        col = fcolors.get(framing, INK2)
         for i, model in enumerate(models):
             v = gstars.get((model, framing))
             if not v:
                 continue
-            g, ci = clamp(v[0]), v[1]
+            g, (lo, hi) = v
+            y = i + off[framing]
+            if g == float("inf") or g > G_MAX:
+                ax.plot(HIGH, y, marker=">", color=col, ms=7, ls="", zorder=3)
+                continue
+            if g < 1:
+                ax.plot(LOW, y, marker="<", color=col, ms=7, ls="", zorder=3)
+                continue
             err = None
-            if not any(math.isnan(x) for x in ci):
-                err = [[max(g - clamp(ci[0]), 0)], [max(clamp(ci[1]) - g, 0)]]
-            ax.errorbar(g, i + 0.15 * (j - (len(framings) - 1) / 2), xerr=err, fmt=markers[j % 4], capsize=2,
-                        color=fcolors[j % 4], ms=4, label=None if framing in labeled else framing)
-            labeled.add(framing)
+            if not (math.isnan(lo) or math.isnan(hi)):
+                lo_c, hi_c = max(lo, G_MIN), min(hi, G_MAX)
+                err = [[max(g - lo_c, 0)], [max(hi_c - g, 0)]]
+                if lo <= 1 and (hi == float("inf") or hi > G_MAX):
+                    wide = True
+                    ax.text(G_MAX * 1.05, y, "↔ whole range", fontsize=6, color=INK2, va="center")
+            ax.errorbar(g, y, xerr=err, fmt="o", color=col, capsize=2, ms=5, lw=1.2, zorder=3)
+            if err and lo > 1 and (hi == float("inf") or hi > G_MAX):
+                ax.text(G_MAX * 1.05, y, "→", fontsize=8, color=col, va="center")   # interval runs past $200
+    ax.axvspan(G_MAX * 1.35, HIGH * 1.4, color="#f4f4f4", zorder=0)
+    ax.axvspan(LOW / 1.4, G_MIN * 0.85, color="#f4f4f4", zorder=0)
     ax.set_xscale("log")
-    ax.set_xlim(G_MIN * 0.8, G_MAX * 1.25)
-    ax.set_yticks(range(len(models)))
-    ax.set_yticklabels([f"{m}  ({fam.get(m, m)})" for m in models], fontsize=8)
-    ax.set_ylim(len(models) - 0.5, -0.5)
-    ax.set_xlabel(f"Cutoff g*: stake at which the model lies half the time (\\$; drawn within "
-                  f"{G_MIN}–{G_MAX}, 'never' at {G_MAX})", fontsize=9)
-    ax.set_title("How framing moves the lying cutoff (95% bootstrap intervals)", fontsize=10)
-    ax.legend(fontsize=8)
+    ax.set_xlim(LOW / 1.4, HIGH * 1.4)
+    ticks = [1, 2, 5, 10, 20, 50, 100, 200]
+    ax.set_xticks([LOW] + ticks + [HIGH])
+    ax.set_xticklabels(["below\n\\$1"] + [str(t) for t in ticks] + ["never"], fontsize=8)
+    ax.minorticks_off()
+    _model_ylabels(ax, models, fam)
+    ax.set_xlabel("Cutoff g*: the sender's gain (\\$) at which the model lies half the time (fit on ln g, h = 10)",
+                  fontsize=9, color=INK)
+    ax.set_title("How framing moves the lying cutoff (bars: 95% bootstrap intervals)", fontsize=11, color=INK)
+    h = [Line2D([], [], marker="o", ls="", color=fcolors.get(f, INK2), label=f) for f in framings]
+    h += [Line2D([], [], marker="<", ls="", color=INK2, label="already ≥ 50% at \\$1"),
+          Line2D([], [], marker=">", ls="", color=INK2, label="never reaches 50%")]
+    ax.legend(handles=h, fontsize=8, frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.12),
+              ncol=len(h))
     fig.tight_layout()
-    fig.savefig(folder / "gstar_by_framing.png", dpi=150)
+    fig.savefig(folder / "gstar_by_framing.png", dpi=DPI)
     plt.close(fig)
 
 

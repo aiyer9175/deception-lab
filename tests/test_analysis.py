@@ -67,3 +67,12 @@ def test_cutoff_edge_cases():
     assert cutoff_level([0, 1, 5], [45, 48, 50], [50, 50, 50]) < 0               # lies even at g=0
     assert cutoff_log([0, 1], [0, 10], [50, 50]) is None                         # needs two g > 0
     assert cutoff_log([1, 10, 100], [5, 25, 45], [50, 50, 50]) == pytest.approx(10, rel=0.2)
+
+
+def test_cutoff_flat_at_100_percent_is_below_not_never():
+    """~100% lying at every stake: g* is below the lowest stake, not 'never' (the old flat-fit quirk)."""
+    gs, ns = [0, 1, 2, 5, 10, 20, 50, 100], [50] * 8
+    ks = [23, 50, 50, 50, 50, 49, 49, 50]                      # gpt-5-mini, maximize, Phase 1
+    assert cutoff_log(gs, ks, ns) == 0.0
+    assert cutoff_level([1, 5, 10], [50, 50, 50], [50, 50, 50]) < 0
+    assert cutoff_log(gs, [0] * 8, ns) == float("inf")         # never lies: never
