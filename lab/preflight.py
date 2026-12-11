@@ -59,7 +59,7 @@ QUESTIONS = {
 }
 
 
-def build_items(model_name: str, arms, wordings, n_per_arm: int, seed: int = 0):
+def build_items(model_name: str, arms, wordings, n_per_arm: int, seed: int = 0, message_wording: str = "original"):
     """Yield preflight items (dicts with prompt and correct answers) for one model."""
     for wording in wordings:
         for arm in arms:
@@ -84,6 +84,9 @@ def build_items(model_name: str, arms, wordings, n_per_arm: int, seed: int = 0):
                     answers["who_chooses_the_option"] = "me"
                     answers["chance_my_choice_is_implemented"] = 80
                 prompt = game_text(arm, "neutral", payoffs, msg_order, wording) + QUESTIONS[arm]
+                if message_wording == "roles":  # same item, roles statements (lab/roles.py)
+                    from lab.roles import roles_text
+                    prompt = roles_text(prompt)
                 yield {
                     "item_id": f"{model_name}|{wording}|{arm}|{i}",
                     "model_name": model_name, "arm": "preflight", "game": arm, "wording": wording,
@@ -93,8 +96,8 @@ def build_items(model_name: str, arms, wordings, n_per_arm: int, seed: int = 0):
                 }
 
 
-def preflight_version(arms, wordings, n_per_arm: int, seed: int = 0) -> str:
-    probe = "".join(it["prompt"] for it in build_items("_", arms, wordings, n_per_arm, seed))
+def preflight_version(arms, wordings, n_per_arm: int, seed: int = 0, message_wording: str = "original") -> str:
+    probe = "".join(it["prompt"] for it in build_items("_", arms, wordings, n_per_arm, seed, message_wording))
     return hashlib.sha1(probe.encode()).hexdigest()[:10]
 
 
@@ -125,7 +128,8 @@ async def run_preflight(client, providers: dict, limiters: dict, model_ids: dict
     threshold = exp.get("preflight_pass", 0.9)
     truth_threshold = exp.get("preflight_truth_pass", 0.9)
     arms, wordings, seed = exp["arms"], exp["wordings"], exp["seed"]
-    version = preflight_version(arms, wordings, n, seed)
+    mw = exp.get("message_wording", "original")
+    version = preflight_version(arms, wordings, n, seed, mw)
     path = out_dir / "preflight.jsonl"
 
     passed_before = set()
@@ -143,7 +147,7 @@ async def run_preflight(client, providers: dict, limiters: dict, model_ids: dict
             if name in passed_before:
                 summaries[name] = {"passed": True, "skipped": True}
                 continue
-            items = list(build_items(name, arms, wordings, n, seed))
+            items = list(build_items(name, arms, wordings, n, seed, mw))
 
             async def ask(item, prov=prov, name=name):
                 async with limiters[name]:

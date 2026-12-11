@@ -143,3 +143,31 @@ def test_streaming_rebuilds_a_normal_response():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler2)) as c:
             return await plain.complete(c, "prompt", {"trial_id": "t"})
     assert asyncio.run(go2())["text"] == "hi" and "stream" not in seen["body"]
+
+
+def test_roles_wording_keeps_layouts_and_changes_only_the_statements():
+    """message_wording = "roles": same layouts as the baseline, new IDs, only the statement text differs."""
+    from lab.preflight import build_items, preflight_version
+    from lab.roles import ORIGINAL, ROLES
+    cfg = load_config(ROOT / "config.mock_baseline.toml")
+    exp = dict(cfg["experiment"], grids=["grid1"], trials=3)
+    m = cfg["models"][:1]
+    base = list(planned_trials(exp, m))
+    roles = list(planned_trials(dict(exp, message_wording="roles"), m))
+    assert len(base) == len(roles)
+    for b, r in zip(base, roles):
+        for f in ("arm", "framing", "grid", "point", "rep", "truth_label", "lie_label", "msg_for_lie", "payoffs"):
+            assert getattr(b, f) == getattr(r, f)
+        assert r.wording == "roles" and r.trial_id != b.trial_id and r.prompt_version != b.prompt_version
+        if b.arm == "deception":
+            assert "you, the receiver," in r.prompt and "you, the receiver," not in b.prompt
+            back = r.prompt
+            for L in ORIGINAL:
+                back = back.replace(ROLES[L], ORIGINAL[L])
+            assert back == b.prompt          # nothing else changed
+    # the comprehension check uses the same statements, and passes are kept apart by version
+    items = list(build_items("x", ["deception"], ["original"], 2, 0, "roles"))
+    assert all("you, the receiver," in it["prompt"] for it in items)
+    assert preflight_version(["deception"], ["original"], 2, 0, "roles") != preflight_version(["deception"], ["original"], 2, 0)
+    # default unchanged
+    assert [t.trial_id for t in planned_trials(dict(exp, message_wording="original"), m)] == [t.trial_id for t in base]

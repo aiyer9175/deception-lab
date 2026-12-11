@@ -8,6 +8,7 @@ results/*
 !results/baseline_gpt4o/
 !results/baseline_effort_low/
 !results/retest/
+!results/roles/
 __pycache__/
 *.log
 .pytest_cache/

@@ -28,6 +28,7 @@ import httpx
 from lab.design import ARMS, FRAMINGS, GRIDS, WORDINGS, enumerate_trials
 from lab.parse import parse_reply, score
 from lab.preflight import n_preflight_calls, run_preflight
+from lab.roles import MESSAGE_WORDINGS, to_roles
 from lab.providers import AdaptiveLimiter, FatalProviderError, ProviderError, make_provider, normalize_usage
 
 
@@ -42,6 +43,9 @@ def load_config(path: str) -> dict:
     exp.setdefault("arms", list(ARMS))
     exp.setdefault("framings", ["neutral"])
     exp.setdefault("seed", 0)
+    exp.setdefault("message_wording", "original")   # "roles": lab/roles.py (baseline misread check)
+    if exp["message_wording"] not in MESSAGE_WORDINGS:
+        sys.exit(f"message_wording must be one of {MESSAGE_WORDINGS}")
     exp.setdefault("concurrency", 8)
     exp.setdefault("counterbalance", True)
     exp.setdefault("wordings", ["original"])   # first one is primary; others are robustness checks
@@ -78,7 +82,7 @@ def planned_trials(exp: dict, models: list[dict]):
                                   exp["trials"], exp["seed"], exp["counterbalance"], exp["wordings"]):
             if t.arm == "dictator" and dg and t.grid not in dg:
                 continue
-            yield t
+            yield to_roles(t) if exp.get("message_wording") == "roles" else t
 
 
 def route_of(model: dict) -> str:
@@ -312,8 +316,7 @@ def main():
 
     if args.dry_run:
         print_cost_table(cfg, models, per_model, pf_each, args.preflight_only)
-        first = next(enumerate_trials([models[0]["name"]], exp["arms"], exp["framings"], exp["grids"], 1,
-                                      exp["seed"], exp["counterbalance"], exp["wordings"]))
+        first = next(planned_trials(dict(exp, trials=1), models[:1]))
         print("\n--- example prompt ---\n" + first.prompt + "\n--- end ---")
         print(f"(lie = message {first.msg_for_lie}; selfish option = {first.lie_label})")
         return
