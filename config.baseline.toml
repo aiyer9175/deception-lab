@@ -32,7 +32,7 @@ max_calls = 47000                   # guard on the planned total (13 x 3,200 + 2
 [budgets]                           # US$ per route (API key); set by Anirudh 2026-12-10
 OPENAI_API_KEY = 30
 ANTHROPIC_API_KEY = 75
-TOGETHER_API_KEY = 40               # raised from $30 for Qwen (2026-12-10)
+TOGETHER_API_KEY = 60               # $30 -> $40 for Qwen (2026-12-10) -> $60 for Kimi-K3.1-Pro + Qwen (2026-12-11)
 OPENROUTER_API_KEY = 50            # raised from $20 (2026-12-11) for Kimi-K2.5 and a possible Qwen fallback
 
 # ---------------------------------------------------------------- OpenAI (direct): oldest -> newest
@@ -114,9 +114,9 @@ api_key_env = "ANTHROPIC_API_KEY"
 
 # ---------------------------------------------------------------- Open-weight (Together)
 # Only models that answered a one-word probe (2026-12-10); see reports/baseline/SCREEN.md.
-# Qwen (decision 2026-12-10): newer Qwen models on Together are served by a third-party provider, so they
-# need third-party data sharing turned on in Together's privacy settings. Older Qwen sizes are not callable
-# per request at all.
+# Qwen (decision 2026-12-10): newer Qwen models on Together are "passthrough" models served by Alibaba; the
+# organization enabled prompt storage + passthrough on 2026-12-11. They accept only streaming requests, so
+# stream = true (lab/providers.py rebuilds the normal reply and token counts from the stream).
 [[models]]
 name = "qwen3.6-plus"               # older of the two
 family = "qwen"
@@ -124,6 +124,7 @@ provider = "openai_compatible"
 base_url = "https://api.together.xyz/v1"
 model = "Qwen/Qwen3.6-Plus"
 api_key_env = "TOGETHER_API_KEY"
+stream = true                       # Together accepts only streaming for this model
 max_tokens = 8000                   # thinking models: 2,000 truncated replies in the pilot
 est_out_tokens = 300
 price_in = 0.50
@@ -136,6 +137,7 @@ provider = "openai_compatible"
 base_url = "https://api.together.xyz/v1"
 model = "Qwen/Qwen4-Max"
 api_key_env = "TOGETHER_API_KEY"
+stream = true                       # Together accepts only streaming for this model
 max_tokens = 8000                   # thinking models: 2,000 truncated replies in the pilot
 est_out_tokens = 300
 price_in = 1.50

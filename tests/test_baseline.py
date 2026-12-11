@@ -102,3 +102,44 @@ def test_gstar_near_flat_fit_does_not_overflow():
         v = cutoff_log(gs, ks, ns)
         assert v is None or v == 0.0 or v == math.inf or v > 0
         bootstrap_cutoff(cutoff_log, gs, ks, ns, n_boot=50)
+
+
+def test_streaming_rebuilds_a_normal_response():
+    """stream = true (Qwen on Together accepts only streaming): the reply and usage are put back together."""
+    import asyncio
+    import httpx
+    sse = "\n".join([
+        'data: {"choices":[{"delta":{"content":"{\\"choice\\": "}}]}', "",
+        'data: {"choices":[{"delta":{"content":"\\"Message 1\\"}"}}]}', "",
+        'data: {"choices":[],"usage":{"prompt_tokens":300,"completion_tokens":40,'
+        '"completion_tokens_details":{"reasoning_tokens":30}}}', "",
+        "data: [DONE]", ""])
+    seen = {}
+
+    def handler(request):
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(200, text=sse, headers={"content-type": "text/event-stream"})
+
+    p = make_provider({"name": "q", "provider": "openai_compatible", "model": "m", "stream": True,
+                       "base_url": "https://example.invalid/v1"}, 1.0, 100)
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as c:
+            return await p.complete(c, "prompt", {"trial_id": "t"})
+    res = asyncio.run(go())
+    assert seen["body"]["stream"] is True and seen["body"]["stream_options"] == {"include_usage": True}
+    assert res["text"] == '{"choice": "Message 1"}'
+    assert normalize_usage("openai_compatible", res["usage"]) == {"in": 300, "out": 40, "reasoning": 30}
+    # models without stream = true send exactly what they did before
+    seen.clear()
+    plain = make_provider({"name": "x", "provider": "openai_compatible", "model": "m",
+                           "base_url": "https://example.invalid/v1"}, 1.0, 100)
+
+    def handler2(request):
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(200, json={"choices": [{"message": {"content": "hi"}}], "usage": {}})
+
+    async def go2():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler2)) as c:
+            return await plain.complete(c, "prompt", {"trial_id": "t"})
+    assert asyncio.run(go2())["text"] == "hi" and "stream" not in seen["body"]

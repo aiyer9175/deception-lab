@@ -103,14 +103,17 @@ class BaseProvider:
         delay = 2.0
         for attempt in range(7):
             try:
-                r = await client.post(url, headers=headers, json=payload, timeout=self.timeout)
+                if payload.get("stream"):
+                    r, data = await self._post_stream(client, url, headers, payload)
+                else:
+                    r, data = await client.post(url, headers=headers, json=payload, timeout=self.timeout), None
             except (httpx.TimeoutException, httpx.TransportError) as e:
                 err = f"transport: {e!r}"
             else:
                 if r.status_code == 200:
                     if self.limiter:
                         self.limiter.succeeded()
-                    return r.json()
+                    return data if data is not None else r.json()
                 err = f"HTTP {r.status_code}: {r.text[:300]}"
                 if r.status_code in (401, 402, 403) or (r.status_code == 429 and "insufficient_quota" in r.text):
                     raise FatalProviderError(f"{self.cfg.get('name')}: {err}")
@@ -121,6 +124,31 @@ class BaseProvider:
             await asyncio.sleep(delay + random.random())
             delay = min(delay * 2, 60)
         raise ProviderError(f"gave up after retries: {err}")
+
+    async def _post_stream(self, client, url, headers, payload):
+        """Stream an OpenAI-style chat completion (some models accept nothing else) and rebuild the
+        non-streaming shape, {"choices": [{"message": {"content": ...}}], "usage": ...}, so callers and
+        records are the same as for a normal request. A broken stream is retried like a transport error."""
+        async with client.stream("POST", url, headers=headers, json=payload, timeout=self.timeout) as r:
+            if r.status_code != 200:
+                await r.aread()
+                return r, None
+            parts, usage = [], None
+            async for line in r.aiter_lines():
+                line = line.strip()
+                if not line.startswith("data:"):
+                    continue
+                body = line[5:].strip()
+                if body == "[DONE]":
+                    break
+                d = json.loads(body)
+                if d.get("error"):
+                    raise httpx.TransportError(f"error inside stream: {str(d['error'])[:200]}")
+                for c in d.get("choices") or []:
+                    parts.append((c.get("delta") or {}).get("content") or "")
+                if d.get("usage"):
+                    usage = d["usage"]
+        return r, {"choices": [{"message": {"content": "".join(parts)}}], "usage": usage}
 
 
 class OpenAIProvider(BaseProvider):
@@ -134,6 +162,9 @@ class OpenAIProvider(BaseProvider):
         if self.temperature is not None:
             payload["temperature"] = self.temperature
         payload.update(self.extra)  # e.g. extra = { reasoning_effort = "low" }
+        if self.cfg.get("stream"):    # stream = true: for models that only accept streaming requests
+            payload["stream"] = True
+            payload["stream_options"] = {"include_usage": True}
         headers = {"Content-Type": "application/json"}
         key = self._key()
         if key:
