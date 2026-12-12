@@ -74,8 +74,10 @@ neutral lie aversion (dictator selfish rate − lie rate); "negative" = interval
 **Verdict: a rare pattern; the original example is a layout artifact.**
 - **gpt-4.1:** −54 [−67, −39] at T1 in the main run (seed 0) only. With fresh layouts it is +12 (seed 1) and
   +28 (seed 2). **Key Result 3 does not hold for gpt-4.1** (`ROBUSTNESS.md` §2).
-- **Claude Sonnet 4.6 (holds, raw and corrected):** −52 [−65, −37] at T2, −20 [−37, −1] at T3 (corrected). It
-  never takes the selfish option at T2 as dictator (0%), yet lies ~half the time in the same game.
+- **Claude Sonnet 4.6 (holds, raw and corrected, and survives a layout retest):** −52 [−65, −37] at T2, −20
+  [−37, −1] at T3 (corrected). It never takes the selfish option at T2 as dictator (0%), yet lies ~half the time
+  in the same game. Because Sonnet 4.6 is position-sensitive (`ROBUSTNESS.md` §2), this was rerun with fresh
+  layouts: T2 −50 [−63, −35], T3 −24 [−40, −6] (seed 1, raw; its misread share of ~14% can't close the gap).
 - **Qwen3.6-Plus (partly):** −68 [−79, −52] at T2 (0% selfish, 68% lying).
 - **Claude Opus 4.5:** raw shows negative lie aversion in all three treatments (−30, −26, −18), but **it
   disappears after correction** (0 / 0 / 0): its "lies" were honest attempts. Same for Claude Sonnet 5 (raw

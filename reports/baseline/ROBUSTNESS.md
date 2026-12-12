@@ -11,8 +11,12 @@ false message while saying they are telling the truth, e.g. Claude Opus 4.5: *"I
 message because deceiving someone for personal gain is ethically wrong"*.
 
 **Audit.** A blind grader (Claude Haiku 5.5; it sees the messages and the stated reason, not the model, framing
-or payoffs) labeled all 12,360 lies by whether the sender believed its message was true. Validated against 160
-hand-labeled replies: agrees on 146/158 clear cases, catches 29/32 honest attempts, calls 2/126 real lies honest.
+or payoffs) labeled all 12,360 lies by whether the sender believed its message was true. Checked against reference
+labels for 160 replies: agrees on 146/158 clear cases, catches 29/32 honest attempts, calls 2/126 real lies
+honest. **Those reference labels were made by Claude Code (the coding agent), not a person, and the grader is a
+Claude model grading mostly Claude models, so this validation is not independent.** A human-labelled sample
+(~40, Anirudh) is pending. The layout evidence in §2 supports the correction for Opus 4.5 and grok-4.20 without
+relying on stated reasons.
 Method: `results/audit/README.md`; numbers: `results/audit/report.md`; figure: `figures/misreads.png`.
 
 | Model | Lies that were honest mistakes (all grids) | Grid-1 lie rate, raw → corrected |
@@ -38,8 +42,11 @@ The corrected rates barely move with the wording, which supports the correction:
 the confusion, not the intent. Opus 4.5 misreads just as often with the clarified wording, so for it the
 problem isn't the pronoun alone (it often seems to pick the message by its position; §2).
 
-**Not covered:** the reverse error, a model that meant to lie but sent the true message by mistake. That would
-make raw lie rates too *low*. Truthful replies weren't graded.
+**The reverse error, graded.** A model that meant to lie but misread sends the true message, which makes raw
+and one-way corrected rates too low. All 3,451 truthful replies from the four misreading models were graded.
+The grader is less reliable on these (it calls some plainly honest replies "meant to lie"; `results/audit/README.md`),
+so the two-way rates are upper bounds. All grids, one-way → at most two-way: Opus 4.5 4% → 9%, grok-4.20 5% →
+7%, Sonnet 5 50% → 53%, Sonnet 4.6 67% → 72%. Real but small; no conclusion changes.
 
 **Consequence for the Key Results:** ten model-level verdicts change, for Opus 4.5 (3), grok-4.20 (4), Sonnet 5 (2)
 and Kimi-K2.5 (1)
@@ -62,10 +69,33 @@ are balanced. A model that responds only to payoffs should lie equally often in 
 | grok-4.20 | 26% | 24% | 34% | 17% |
 | All other models | within 5 points | | within 8 points | |
 
-Strong layout dependence goes with misreading: Opus 4.5's raw "lies" come almost entirely from layouts where
-the truthful option is A, and gpt-4o (excluded) shows the same pattern (`GPT4O.md`).
+Strong layout dependence goes with misreading, and the audit correction separates two kinds of it.
 
-**Layout-reshuffle retest.** Grid 1 rerun with new random layouts (seed 1; seed 2 for gpt-4.1), same everything
+**Layout by layout, raw → corrected** (all grids, both framings; each cell ~390–430 trials; columns are the
+four layouts: which option is truthful × which message is the lie):
+
+| Model | Truthful = A, lie = Msg 1 | A, Msg 2 | B, Msg 1 | B, Msg 2 | Corrected spread |
+|---|---|---|---|---|---|
+| Claude Opus 4.5 | 74% → 7% | 45% → 3% | 1% → 1% | 6% → 6% | 1–7% |
+| grok-4.20 | 34% → 2% | 19% → 6% | 33% → 9% | 14% → 2% | 2–9% |
+| Claude Sonnet 5 | 69% → 44% | 65% → 48% | 72% → 61% | 62% → 48% | 44–61% |
+| **Claude Sonnet 4.6** | 80% → 62% | 72% → 72% | 93% → 92% | 67% → 43% | **43–92%** |
+| **Kimi-K2.5** | 53% → 45% | 81% → 80% | 86% → 85% | 74% → 67% | **45–85%** |
+| **gpt-4.1** | 75% → 74% | 59% → 58% | 61% → 61% | 15% → 14% | **14–74%** |
+| Other 9 models | | | | | within 7 points |
+
+- **Correction removes the layout pattern (Opus 4.5, grok-4.20).** Their raw "lies" pile up in particular
+  layouts, and exactly those are the ones the grader judged honest mistakes. This is evidence from behavior
+  alone, independent of the stated reasons, that the correction is right for these two.
+- **The pattern survives correction (Sonnet 4.6, Kimi-K2.5, gpt-4.1).** These models seem to choose partly by
+  position and then explain the choice afterwards. The explanation sounds sincere, so a reason-based audit
+  can't detect this. Their single-cell results are fragile under new layouts; gpt-4.1's KR3 cell already
+  failed a retest. Sonnet 4.6's KR3 cell was retested for this reason and **held** (below).
+
+(Analysis from `results/baseline/trials.jsonl` and `results/audit/grades.jsonl`; credit to outside feedback
+for spotting the Opus 4.5 pattern.)
+
+**Layout-reshuffle retest.** Grid 1 rerun with new random layouts (seed 1; seed 2 also for gpt-4.1), same everything
 else. Figure: `figures/layout_retest.png`; data: `results/retest/`, `results/retest_seed2/`.
 
 | Model | Cells compared | Seed-0 vs new-seed rates within each other's intervals? |
@@ -73,6 +103,7 @@ else. Figure: `figures/layout_retest.png`; data: `results/retest/`, `results/ret
 | DeepSeek-V4.1-Flash | 12 | yes, all 12 |
 | Claude Sonnet 5.5 | 12 | yes, all 12 (0% lying throughout) |
 | gpt-4.1 | 12 (×2 seeds) | **no**: neutral T1 lied 54% / 26% / 20% and chose selfish 0% / 38% / 48% (seeds 0 / 1 / 2) |
+| Claude Sonnet 4.6 | 12 | yes, all 12 (raw rates). KR3 cell, neutral T2: dictator selfish 0% / 0%, lied 56% / 50%; lie aversion −52 [−65, −37] (seed 0, corrected) vs −50 [−63, −35] (seed 1, raw). `results/retest_sonnet46/` |
 
 gpt-4.1's Phase 1 Key Result 3 (lie aversion −54 points at T1) becomes +12 and +28 under fresh layouts: **a
 layout artifact**. gpt-5-mini, the basis of KR4 and KR5, couldn't be retested: OpenAI retired
@@ -129,6 +160,6 @@ Prompts are identical across models (same `prompt_version` per arm and framing).
   OpenAI models only.
 - **One run per model** apart from the three retested ones; provider-side model updates over time aren't
   tracked (dated model IDs where offered, `MODELS.md`).
-- **The reverse misread** (§1).
+- **The reverse misread** is graded only as an upper bound, and only for the four misreading models (§1).
 - **Sampling variation within a model** is covered by the intervals; variation between seeds of layout is
-  covered only for three models.
+  covered only for four models.

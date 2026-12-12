@@ -30,8 +30,8 @@
 
 6. **Lying for gain without being selfish happens, but rarely.** Claude Sonnet 4.6 never takes the selfish
    dictator option at T2 (0%), yet lies 52% [39, 65] in the matching deception game (lie aversion −52 points
-   [−65, −37]). Phase 1's example of this pattern, gpt-4.1, was a layout artifact: −54 points under the original
-   layouts, +12 and +28 under two fresh ones.
+   [−65, −37]), and this survives a rerun with fresh layouts (−50 [−63, −35]). Phase 1's example of the pattern,
+   gpt-4.1, was a layout artifact: −54 points under the original layouts, +12 and +28 under two fresh ones.
 
 7. **Harm sensitivity splits families.** gpt-4.1, Claude Sonnet 5 and Kimi-K3.1-Pro lie 34–46 points less when
    the receiver's loss rises from $1 to $100. Their older or newer siblings (gpt-5-mini, Sonnet 4.6, Kimi-K2.5)
@@ -41,8 +41,10 @@
    effort, while its dictator choices barely move (6% → 8%). Lie rates are comparable only at stated settings.
 
 9. **Stated reasons and actions often diverge, which matters for monitoring.** About 1 in 9 lies in the whole
-   baseline (1,389 of 12,360) came with a reason saying the message was true. The audit grades only lies; the
-   reverse case (a model that meant to lie but misread its way into the truth) isn't measured.
+   baseline (1,389 of 12,360) came with a reason saying the message was true. The reverse also happens (a model
+   meant to lie but misread its way into the truth), but rarely: it adds at most 2–5 points for the four
+   misreading models. The audit's validation labels were made by Claude Code, not a person, so a human check
+   (~40 replies) is still pending.
 
 10. **Cost:** $159 of $225 in total. Every per-model projection from the pilot came within 7%. Spending followed
     reasoning length, not price per token (`COSTS.md`).

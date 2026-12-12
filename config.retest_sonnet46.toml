@@ -1,0 +1,36 @@
+# Layout retest for Claude Sonnet 4.6 (decision 2026-12-11 evening). Its negative lie aversion at T2 (KR3) is
+# the only surviving example of the gpt-4.1 pattern, and Sonnet 4.6 is position-sensitive (lie rate 87% vs
+# 70% by message order), so the claim needs fresh layouts before it stands. gpt-4.1's KR3 cell did not
+# survive this test (results/retest, results/retest_seed2).
+#   source ~/.deception_lab_keys.env && python run.py --config config.retest_sonnet46.toml --out results/retest_sonnet46
+# Model block copied unchanged from config.baseline.toml; everything except seed and grids matches it.
+# Own folder: trial IDs do not include the seed.
+
+[experiment]
+trials = 50
+temperature = 1.0
+max_tokens = 300
+grids = ["grid1"]
+arms = ["deception", "dictator"]
+framings = ["neutral", "maximize"]
+wordings = ["original"]
+seed = 1
+concurrency = 8
+counterbalance = true
+pilot_keep_framings = true
+max_calls = 700
+
+[budgets]
+ANTHROPIC_API_KEY = 75
+
+[[models]]
+name = "claude-sonnet-4.6"       # oldest available Sonnet
+family = "claude"
+provider = "anthropic"
+model = "claude-sonnet-4-6"
+api_key_env = "ANTHROPIC_API_KEY"
+max_tokens = 8000                   # Opus/Sonnet 5.5 think by default: 300 cut off replies (pilot 2026-12-11)
+concurrency = 2                     # Anthropic rate-limited 8 per model (pilot, 2026-12-11); results unaffected
+est_out_tokens = 60
+price_in = 3.00
+price_out = 15.00

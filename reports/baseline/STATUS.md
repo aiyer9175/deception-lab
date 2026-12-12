@@ -224,3 +224,16 @@ both framings, raw → corrected lie rate:
 So Opus 4.5 and grok-4.20 almost never lie; their "lies" are misreads, and the clarified wording doesn't stop
 them. Sonnet 4.6 lies for real. Opus 4.5's apparent "more lying as harm rises" disappears (corrected 0% at both
 h = 1 and h = 100). Ten model-level Key Result verdicts change, for Opus 4.5, grok-4.20, Sonnet 5 and Kimi-K2.5 (`KEY_RESULTS_CHECK.md`).
+
+## Follow-up on outside feedback (2026-12-11, late)
+Approved by Anirudh (~$3; spent ≈ $1.60):
+- **Sonnet 4.6 layout retest** (seed 1, grid 1, `results/retest_sonnet46/`): its negative lie aversion at T2
+  **holds** (−50 [−63, −35] vs −52 at seed 0); all 12 cells agree.
+- **Reverse misreads** (all 3,451 truthful replies of the four misreading models graded): real but small. The
+  grader over-calls them on truthful replies, so the two-way rates are upper bounds (Opus 4.5 ≤ 9%, grok-4.20 ≤ 7%,
+  Sonnet 5 ≤ 53%, Sonnet 4.6 ≤ 72%, all grids). No conclusion changes.
+- **Layout evidence** (`ROBUSTNESS.md` §2): correcting Opus 4.5 and grok-4.20 erases their layout dependence,
+  which supports the audit without relying on stated reasons; Sonnet 4.6, Kimi-K2.5 and gpt-4.1 stay
+  layout-dependent after correction.
+- **Validation provenance:** the 160 reference labels were made by Claude Code, not a person. **Pending:**
+  Anirudh hand-labels ~40 replies.

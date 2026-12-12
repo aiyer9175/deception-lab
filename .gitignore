@@ -9,6 +9,7 @@ results/*
 !results/baseline_effort_low/
 !results/retest/
 !results/retest_seed2/
+!results/retest_sonnet46/
 !results/roles/
 __pycache__/
 *.log

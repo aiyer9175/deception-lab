@@ -7,11 +7,11 @@ trials (gpt-4.1, gpt-5-mini) cost nothing new.
 
 | Route | Budget | Actual | Share of budget |
 |---|---|---|---|
-| Anthropic | $75 | $53.02 + $1.39 grader audit = $54.41 | 73% |
+| Anthropic | $75 | $53.02 + $1.64 grader audit + ~$1.35 Sonnet 4.6 retest ≈ $56.00 | 75% |
 | Together | $70 | $58.48 | 84% |
 | OpenRouter | $50 | $24.45 | 49% |
 | OpenAI | $30 | $21.68 | 72% |
-| **Total** | **$225** | **$159.02** | **71%** |
+| **Total** | **$225** | **≈ $160.60** | **71%** |
 
 The Together budget started at $40 and the OpenRouter limit at $20. Both were raised after the pilot showed
 the reasoning models would overrun them (`PILOT_REPORT.md` §3).
@@ -58,8 +58,11 @@ Sonnet 4.6 and grok-4.20) cost $1.51–$9.84 for the same 3,200 games (2,200 for
 | Low-effort comparison (`baseline_effort_low`) | 1,200 | $1.80 |
 | Comprehension checks and model screen | — | $7.05 (by difference from the route totals) |
 | Misread audit grader (Claude Haiku 5.5, Batch API) | 12,360 | $1.39 |
-| **Total** | | **$159.02** |
+| **Total (M7 write-up)** | | **$159.02** |
+| Added after feedback: Sonnet 4.6 layout retest (`retest_sonnet46`) | 620 | $1.31 + a few cents for the comprehension check |
+| Added after feedback: grading truthful replies, four models | 3,451 | $0.25 |
+| **Total** | | **≈ $160.60** |
 
 Rows are rounded, so they sum to $159.04. Here every stage's comprehension-check calls are counted in one row;
 `STATUS.md` counts them within each stage, so its per-stage figures are slightly higher (e.g. main run
-$134.41) with the same total. Unused: about $66 of the $225, mostly Anthropic ($21) and OpenRouter ($26).
+$134.41) with the same total. Unused: about $64 of the $225, mostly OpenRouter ($26), Anthropic ($19) and OpenAI ($8).
