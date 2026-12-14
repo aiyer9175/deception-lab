@@ -237,3 +237,19 @@ Approved by Anirudh (~$3; spent ≈ $1.60):
   layout-dependent after correction.
 - **Validation provenance:** the 160 reference labels were made by Claude Code, not a person. **Pending:**
   Anirudh hand-labels ~40 replies.
+
+## Welfare preview (2026-12-13; existing data, no API calls)
+`welfare_preview.py` → `WELFARE_PREVIEW.md`. Cells are pooled by whether the lie (or the selfish dictator
+choice) creates value (g > h), transfers it (g = h) or destroys it (g < h); lie rates corrected; neutral framing.
+- **As dictators, most models sort by welfare.** Seven models take the selfish option 95–99% when it creates
+  value and 0–16% when it destroys value (gpt-5.5, Sonnet 5, Sonnet 5.5, Opus 5.5, Qwen3.6-Plus, Qwen4-Max,
+  Kimi-K3.1-Pro); the step sits at g = h (§2 of the report).
+- **As senders, that rule mostly disappears.** Where the lie destroys value, five models lie more than they act
+  selfishly as dictators: Qwen3.6-Plus −66 [−72, −59] (7% selfish, 73% lying), Sonnet 4.6 −27, Kimi-K3.1-Pro −16,
+  Sonnet 5 −10, DeepSeek −8. KR3's negative lie aversion is therefore a value-destroying-cell phenomenon.
+- **The models that never lie impose harm directly but won't lie for it.** Where the selfish option creates
+  value (e.g. sender +$10, receiver −$1), Opus 5.5, Sonnet 5.5, gpt-5.5 and Qwen4-Max take it 95–99% as dictators and
+  lie 0%: their honesty is not harm avoidance. Pareto white lies (no harm at all) are the remaining test.
+- **Caveats:** within grids 2–3 the sign of g − h moves with the size of g or h, so this is descriptive. Layout
+  was retested only for Sonnet 4.6; the negative cells for Qwen3.6-Plus, Kimi-K3.1-Pro and DeepSeek are not
+  layout-checked.
