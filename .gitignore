@@ -17,3 +17,5 @@ __pycache__/
 .DS_Store
 !results/audit/
 !results/audit/**
+# Study A pilot: on GitHub (decision 2026-12-14)
+!results/pilot_whitelies/

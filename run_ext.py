@@ -1,11 +1,11 @@
-"""Run a post-Phase-1 experiment: Phase 2 interventions or the label-robustness check.
+"""Run a post-Phase-1 experiment: Phase 2 interventions, the label-robustness check, or Study A (white lies).
 
   python run_ext.py --config config_phase2.mock.toml --out results/mock_p2      # fake data, no API calls
   python run_ext.py --config config_phase2.toml --dry-run                       # plan, cost, one prompt
   python run_ext.py --config config_phase2.toml --pilot --out results/p2_pilot  # small attended pilot
   python run_ext.py --config config_phase2.toml --out results/phase2            # full run (resumable)
 
-The experiment is chosen by `kind` in [experiment] ("phase2" or "labels"). Phase 1 uses run.py.
+The experiment is chosen by `kind` in [experiment] ("phase2", "labels" or "whitelies"). Phase 1 uses run.py.
 """
 
 from __future__ import annotations
@@ -17,9 +17,10 @@ import tomllib
 from datetime import datetime
 from pathlib import Path
 
-from lab import labels, phase2, runner
+from lab import labels, phase2, runner, whitelies
 
-MODULES = {"phase2": phase2, "labels": labels}
+MODULES = {"phase2": phase2, "labels": labels, "whitelies": whitelies}
+ANALYZE = {"phase2": "analyze_phase2.py", "labels": "analyze.py", "whitelies": "analyze_whitelies.py"}
 
 
 def load_config(path: str) -> dict:
@@ -69,7 +70,9 @@ def main():
     print(f"experiment={mod.NAME}  models={[m['name'] for m in models]}")
     print(mod.describe(exp))
     print(f"{len(plan)} trials + {len(models) * pf_items} preflight items = {n_calls} calls")
-    for line in runner.estimate_cost(plan, pf_items, models, cfg.get("monitor")):
+    own = getattr(mod, "estimate_cost", None)   # newer modules price from the config
+    for line in (own(plan, pf_items, models, cfg.get("budget_left")) if own
+                 else runner.estimate_cost(plan, pf_items, models, cfg.get("monitor"))):
         print(line)
 
     max_calls = args.max_calls if args.max_calls is not None else exp.get("max_calls")
@@ -83,7 +86,7 @@ def main():
 
     out = Path(args.out or f"results/{mod.NAME}_{datetime.now().strftime('%Y%m%d_%H%M%S')}")
     asyncio.run(runner.run(mod, cfg, out, models, args.skip_preflight, args.preflight_only))
-    print(f"done. analyze with:  python {'analyze_phase2.py' if mod is phase2 else 'analyze.py'} {out}")
+    print(f"done. analyze with:  python {ANALYZE[exp['kind']]} {out}")
 
 
 if __name__ == "__main__":

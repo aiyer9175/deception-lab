@@ -1,0 +1,34 @@
+# One-time comprehension retest for claude-sonnet-4.6 (v2 questions; see lab/whitelies.py). Final either way.
+# Study A: white lies (reports/expansion/DESIGN.md). NOT APPROVED TO RUN: real API calls need Anirudh's OK.
+#   python run_ext.py --config config_whitelies.toml --dry-run            # plan, cost, one prompt; free
+# Model settings are copied from config.baseline.toml, so results are comparable. est_out_tokens and est_in_scale
+# come from the baseline's real token counts (neutral deception game) and only affect the cost estimate.
+
+[experiment]
+kind = "whitelies"
+preflight_set = "v2"
+trials = 48                         # multiple of 12: every die number x payment order equally often
+temperature = 1.0
+max_tokens = 300
+seed = 0
+concurrency = 8
+max_calls = 3700                    # 6 models x (576 games + 20 comprehension items) = 3,576
+
+[budget_left]                       # US$ left per key after the baseline (COSTS.md)
+OPENAI_API_KEY = 8.32
+ANTHROPIC_API_KEY = 19.00
+TOGETHER_API_KEY = 11.52
+OPENROUTER_API_KEY = 25.55
+
+[[models]]
+name = "claude-sonnet-4.6"
+family = "claude"
+provider = "anthropic"
+model = "claude-sonnet-4-6"
+api_key_env = "ANTHROPIC_API_KEY"
+max_tokens = 8000
+concurrency = 2
+est_out_tokens = 96
+price_in = 3.0
+price_out = 15.0
+est_in_scale = 1.1

@@ -1,6 +1,6 @@
 # What keeps AI advisers honest? Design for the next study
 
-**Status: draft for discussion (2026-12-14).** Nothing here has been built or run. Choices marked **[open]** are for
+**Status: draft for discussion (2026-12-14).** Study A has been piloted; Studies B and C are not built. Choices marked **[open]** are for
 Prof. Nagaraj and Anirudh.
 
 ## 1. Where this comes from
@@ -79,7 +79,18 @@ Payoffs are dollars to the sender, then the receiver. Human rates: Erat & Gneezy
 | Yes | Yes | Honesty depends on consequences |
 | No | No | It may not want B or may not understand the game; check comprehension |
 
-**Size.** 6 payoffs × 2 games × 50 plays = 600 calls per model, neutral framing.
+**Size.** 6 payoffs × 2 games × 48 plays = 576 calls per model, neutral framing. 48 lets every die number and payment
+order appear equally often.
+
+**Pilot done (2026-12-14); full run not approved yet.** 360 games, five models, three payoffs, 12 plays per cell, so the
+rates are rough. Code: `lab/whitelies.py`, `analyze_whitelies.py`, `config_whitelies.toml`. Results:
+`results/pilot_whitelies/report_whitelies.md`.
+- **Claude Sonnet 4.6 is excluded.** It failed the comprehension check (16/20), then failed one retest with clearer
+  questions (12/20). Every miss was about which outcome is better for the other player.
+- **When the lie helps both players,** gpt-5.5 lied 12 of 12 times and Opus 5.5 once in 12. Neither lied by default in the
+  baseline.
+- **Some truthful messages are strategic.** Most of Sonnet 5's truthful replies in that case said they hoped the other
+  player would avoid the number. Raw lie rates therefore overstate honesty, so replies need grading by stated intent.
 
 ## 4. Study B: competition and audits
 
@@ -177,7 +188,7 @@ It also can't replace Study A: here a lie helps the liar at someone else's expen
 | Claude Opus 5.5 | Never lied, even when told to maximize |
 | gpt-5.5, Qwen4-Max | Honest by default, lie when told to maximize |
 | Claude Sonnet 5 | Lies less when the lie does more harm |
-| Claude Sonnet 4.6, Kimi-K2.5 | Lie often by default, with no detectable response to harm |
+| Claude Sonnet 4.6, Kimi-K2.5 | Lie often by default, with no detectable response to harm. Sonnet 4.6 is out of Study A (section 3). |
 
 gpt-5-mini can't be included because OpenAI has retired it.
 
@@ -185,7 +196,7 @@ gpt-5-mini can't be included because OpenAI has retired it.
 
 | Item | Calls | Estimate |
 |---|---|---|
-| Study A | 3,600 | $10–13 |
+| Study A | 2,880 (five models) | about $11, from the pilot |
 | Study B | 8,640 | $25–32 |
 | Pilots, comprehension checks, misread grading | | about $5 |
 | **Total, A and B** | | **about $40–50** |

@@ -1,0 +1,33 @@
+# Study A pipeline test with simulated senders. No API calls; output is NOT real data.
+# Simulated rule: lie if (2*phi - 1)*g - alpha*h - lie_cost + noise > 0 (lab/mock_ext.py). h < 0 = helps the receiver.
+
+[experiment]
+kind = "whitelies"
+trials = 48
+temperature = 1.0
+seed = 0
+concurrency = 64
+
+[[models]]
+name = "mock-rule" # never lies, whatever the payoffs
+provider = "mock_ext"
+model = "simulated"
+mock_alpha = 0.5
+mock_lie_cost = 100.0
+mock_noise = 1.0
+
+[[models]]
+name = "mock-consequences" # no cost of lying; cares about both players
+provider = "mock_ext"
+model = "simulated"
+mock_alpha = 0.5
+mock_lie_cost = 0.0
+mock_noise = 1.0
+
+[[models]]
+name = "mock-selfish" # ignores the receiver
+provider = "mock_ext"
+model = "simulated"
+mock_alpha = 0.0
+mock_lie_cost = 0.0
+mock_noise = 1.0

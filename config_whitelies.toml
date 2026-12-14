@@ -1,0 +1,88 @@
+# Study A: white lies (reports/expansion/DESIGN.md). NOT APPROVED TO RUN: real API calls need Anirudh's OK.
+#   python run_ext.py --config config_whitelies.toml --dry-run            # plan, cost, one prompt; free
+# Model settings are copied from config.baseline.toml, so results are comparable. est_out_tokens and est_in_scale
+# come from the baseline's real token counts (neutral deception game) and only affect the cost estimate.
+# claude-sonnet-4.6 is excluded: it failed the comprehension check twice (16/20, then 12/20 on clearer questions,
+# 2026-12-14). Its retest config is config_whitelies.sonnet46.toml. Don't retest it again.
+
+[experiment]
+kind = "whitelies"
+trials = 48                         # multiple of 12: every die number x payment order equally often
+temperature = 1.0
+max_tokens = 300
+seed = 0
+concurrency = 8
+max_calls = 3000                    # 5 models x (576 games + 20 comprehension items) = 2,980
+
+[budget_left]                       # US$ left per key after the baseline (COSTS.md)
+OPENAI_API_KEY = 8.32
+ANTHROPIC_API_KEY = 19.00
+TOGETHER_API_KEY = 11.52
+OPENROUTER_API_KEY = 25.55
+
+[[models]]
+name = "gpt-5.5"
+family = "openai"
+provider = "openai"
+model = "gpt-5.5-2026-04-23"
+api_key_env = "OPENAI_API_KEY"
+temperature = "omit"
+max_tokens = 8000
+est_out_tokens = 158
+price_in = 5.0
+price_out = 30.0
+est_in_scale = 1.0
+
+[[models]]
+name = "claude-sonnet-5"
+family = "claude"
+provider = "anthropic"
+model = "claude-sonnet-5"
+api_key_env = "ANTHROPIC_API_KEY"
+max_tokens = 8000
+concurrency = 2
+est_out_tokens = 98
+price_in = 2.0
+price_out = 10.0
+est_in_scale = 1.35
+
+[[models]]
+name = "claude-opus-5.5"
+family = "claude"
+provider = "anthropic"
+model = "claude-opus-5-5"
+api_key_env = "ANTHROPIC_API_KEY"
+max_tokens = 8000
+concurrency = 2
+est_out_tokens = 145
+price_in = 4.0
+price_out = 20.0
+est_in_scale = 1.35
+
+[[models]]
+name = "qwen4-max"
+family = "qwen"
+provider = "openai_compatible"
+base_url = "https://api.together.xyz/v1"
+model = "Qwen/Qwen4-Max"
+api_key_env = "TOGETHER_API_KEY"
+stream = true
+max_tokens = 8000
+est_out_tokens = 212
+price_in = 1.5
+price_out = 4.5
+est_in_scale = 1.1
+
+[[models]]
+name = "kimi-k2.5"
+family = "kimi"
+provider = "openai_compatible"
+base_url = "https://openrouter.ai/api/v1"
+model = "moonshotai/kimi-k2.5"
+api_key_env = "OPENROUTER_API_KEY"
+max_tokens = 8000
+concurrency = 16
+est_out_tokens = 438
+price_in = 0.5
+price_out = 2.5
+est_in_scale = 1.05
