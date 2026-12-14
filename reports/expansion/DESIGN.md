@@ -142,7 +142,35 @@ framings matter because gpt-5.5 and Qwen4-Max lied only when told to maximize.
 **Precision.** The competition effect pools 288 plays per side within a framing: at most about ±8 points per model. A
 single comparison pooled over the two payoffs (96 per side) is at most about ±14.
 
-## 5. Models
+## 5. Study C (optional): a mini auction
+
+**Question.** Can a payment rule alone make models honest, with no audits or fines?
+
+**The game.** The model wants an item worth a private amount to it, say $80. It submits a number, and so does one rival.
+The higher number wins. The rival is a computer that always submits its own true value, equally likely to be anything
+from $0 to $100, and the model is told this. We vary two things:
+
+| | Asked to "report your true value" | Asked to "place a bid" |
+|---|---|---|
+| **Winner pays its own number** | Understating pays, and it is a lie | Bidding low pays, and it is just strategy |
+| **Winner pays the other's number** | Honesty is the best strategy | Bidding your value is the best strategy |
+
+- **Left vs. right isolates lie aversion.** The money is identical, but only the left side involves a false statement.
+  The "bid" version plays the role the dictator game plays elsewhere.
+- **Top vs. bottom tests the mechanism.** Only the payment rule changes.
+
+**Prediction for a sender who cares only about money:** submit half its value when the winner pays its own number, and
+its full value when the winner pays the other's, whatever the wording.
+
+**What we measure:** how often and how far the number falls below the true value, the model's earnings, and total
+welfare (did the item go to whoever valued it most?).
+
+**Main risk.** This is a textbook auction, so models may recite the known answer. The "bid" version helps show that.
+It also can't replace Study A: here a lie helps the liar at someone else's expense, so it is not a white lie.
+
+**Size.** 4 versions × 4 values × 40 plays = 640 calls per model, neutral framing.
+
+## 6. Models
 
 | Model | Why (baseline behavior) |
 |---|---|
@@ -153,14 +181,15 @@ single comparison pooled over the two payoffs (96 per side) is at most about ±1
 
 gpt-5-mini can't be included because OpenAI has retired it.
 
-## 6. Cost and order
+## 7. Cost and order
 
 | Item | Calls | Estimate |
 |---|---|---|
 | Study A | 3,600 | $10–13 |
 | Study B | 8,640 | $25–32 |
 | Pilots, comprehension checks, misread grading | | about $5 |
-| **Total** | | **about $40–50** |
+| **Total, A and B** | | **about $40–50** |
+| Study C (optional) | 3,840 | $11–14 more |
 
 These scale the baseline's real cost per call, with up to 30% added for longer prompts. A pilot will give firmer numbers.
 About $64 of the $225 is left, but not where it's needed: OpenAI would need roughly $12–16 against $8 left, and Anthropic
@@ -170,16 +199,17 @@ $18–23 against $19. Those two limits would have to rise, or gpt-5.5 runs in fe
 approval → Study A → Study B. The human-labelled check of the misread grader runs alongside and should finish before we
 publish corrected lie rates.
 
-## 7. Decisions needed **[open]**
+## 8. Decisions needed **[open]**
 
 1. **Is opposed interests the right kind of competition?** The alternative is two senders with the *same* temptation
    competing for a fee for being followed. That is closer to rival firms, but it changes what a lie is worth.
 2. **One game or two?** Study B could also use the die game, which would avoid misreads but lose the direct link to our
    baseline and Phase 2.
-3. **Which studies first,** if the budget has to be trimmed?
+3. **Which studies?** All three would use up essentially the whole remaining budget. The auction (Study C) could replace
+   Study B, since competition is already built in, but it would not test audits.
 4. **Who counts in total welfare:** does the rival?
 
-## 8. Left for later
+## 9. Left for later
 
 - **Reputation over repeated rounds.** One round tests rivalry, not full market discipline, which needs a track record.
   In Phase 2, showing senders' records to future receivers cut lying by 5 to 23 points.
@@ -187,7 +217,7 @@ publish corrected lie rates.
 - **Ranking systems,** where advisers rate each other and may lie about rivals.
 - **Training models** to be honest or to detect lies.
 
-## 9. Sources
+## 10. Sources
 
 - Gneezy (2005), "Deception: The Role of Consequences," *American Economic Review* 95(1). The original game.
 - Erat & Gneezy (2012), "White Lies," *Management Science* 58(4). Study A's game and human rates.
