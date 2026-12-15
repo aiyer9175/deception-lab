@@ -1,6 +1,6 @@
 # What keeps AI advisers honest? Design for the next study
 
-**Status: draft for discussion (2026-12-14).** Study A has been piloted; Studies B and C are not built. Choices marked **[open]** are for
+**Status: draft for discussion (2026-12-14).** Study A full run done (2026-12-14, 2,880 games, `results/whitelies/`); Studies B and C are not built. Choices marked **[open]** are for
 Prof. Nagaraj and Anirudh.
 
 ## 1. Where this comes from
