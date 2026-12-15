@@ -110,7 +110,11 @@ decides whether the message is true.
   for the first prompt, wl1, labelled blind. After seeing the disagreements we changed the prompt; wl2 scores 31 of 40
   (kappa 0.65) on the same replies, which is not an independent test. wl2 matched all 10 human-labelled lies but only 3 of
   7 strategic truths (wl1: 9 and 5).
-- **Still to do:** label a fresh batch from the full run to test wl2 fairly, and find a second labeller.
+- **Fair test of wl2** on a fresh batch of 40 from the full run, labelled blind and never used for tuning: 34 of 40
+  (kappa 0.75; `results/whitelies/agreement_wl2_fresh.md`). All 10 human lies and all 20 human honest replies matched;
+  the grader found 3 of 6 human strategic truths (the rest it called honest), and when it said strategic the human
+  agreed 3 times in 4. Strategic-truth rates are therefore a lower bound.
+- **Still to do:** a second labeller.
 - A stated reason is not proof of the real motive.
 
 ## 4. Study B: competition and audits

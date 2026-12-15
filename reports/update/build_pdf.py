@@ -37,7 +37,7 @@ figcaption b{{color:#111}}.small{{font:8.5pt/1.4 Helvetica,Arial,sans-serif;colo
 <li><b>Size:</b> five models, neutral framing, 48 plays per cell, 2,880 games.</li>
 <li><b>Excluded:</b> Claude Sonnet 4.6, which failed the comprehension check twice.</li>
 </ul>
-<p><b>Grading stated intent.</b> The same grader labels each Study A reply as honest, a lie, a misread, or a &ldquo;strategic truth&rdquo;: sending the real number hoping not to be believed. As a check, I labelled 40 replies blind to the grader. It never mistook a lie for an honest reply, but matched me on only about half the strategic truths, so the lie rates are solid and the strategic-truth counts approximate. A fresh batch of 40 is being labelled now.</p>
+<p><b>Grading stated intent.</b> The same grader labels each Study A reply as honest, a lie, a misread, or a &ldquo;strategic truth&rdquo;: sending the real number hoping not to be believed. As a check, I labelled a fresh batch of 40 replies blind to the grader, none of them used to tune it. We agreed on 34 of 40 (Cohen&rsquo;s kappa 0.75), including all 10 lies and all 20 honest replies. The grader found only half the strategic truths I did, so the lie rates are solid and the strategic-truth counts are a lower bound.</p>
 
 <h2>Caveats</h2>
 <ul class="small">
