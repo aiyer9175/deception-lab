@@ -1,6 +1,6 @@
 # Plan: what we're doing next, in order
 
-**Updated 2026-12-16.** DESIGN.md says what each experiment is. This file says what we're doing, in what order, and
+**Updated 2026-12-16 (after the judge comparison).** DESIGN.md says what each experiment is. This file says what we're doing, in what order, and
 where each step stands. Update the status column as steps finish.
 
 ## The frame
@@ -30,9 +30,9 @@ where each step stands. Update the status column as steps finish.
 | 1 | Free analyses: incentive profiles, belief check | Claude | $0 | no | **done** |
 | 2 | 40 labels on the baseline misread audit | Anirudh (~15 min) | $0 | no | **page ready** |
 | 3 | Check gpt-5.5 on OpenRouter | Claude | $0 | no | **done**: same snapshot, same price |
-| 4 | Judge comparison on the 80 Study A labels | Claude | ~$1–3 | yes, before the real run | building |
-| 5 | Two-sender game: build and test with fake models | Claude | $0 | no | building |
-| 6 | Two-sender comprehension pilot | Claude | ~$1 | yes | waiting on 5 |
+| 4 | Judge comparison on the 80 Study A labels | Claude | $1.67 | approved | **done**: no judge much better; disagreements are ambiguous Kimi-K2.5 replies (`results/judges/NOTES.md`) |
+| 5 | Two-sender game: build and test with fake models | Claude | $0 | no | **done** (`lab/rivals.py`) |
+| 6 | Two-sender comprehension check | Claude | ~$0.50 | approved | **blocked**: the shared OpenRouter account is out of credit (gpt-5.5, Kimi-K2.5) |
 | 7 | Choose the next Study 1 experiment: reason audit or rival senders | Anirudh (Nagaraj's view welcome) | $0 | — | open |
 | 8 | Build, preregister, pilot and run that experiment | Claude, then approval | ~$8–14 | yes | waiting on 7 |
 | 9 | Study 1 write-up | Claude drafts, Anirudh edits | $0 | — | — |
@@ -54,7 +54,7 @@ where each step stands. Update the status column as steps finish.
 
 ## Budget
 
-About $51 of $225 left. Estimated per key: OpenAI ~$4, Anthropic ~$14, Together ~$10, OpenRouter ~$24.
+About $49 of $225 left. Estimated per key: OpenAI ~$4, Anthropic ~$13.4, Together ~$9.5, OpenRouter ~$24 under our cap, **but the shared OpenRouter account itself is empty** ($231.03 credited, $231.32 used, mostly by other keys; checked 2026-12-16). Nothing on OpenRouter runs until someone adds credit.
 
 - gpt-5.5 can run through OpenRouter (`openai/gpt-5.5`, canonical `openai/gpt-5.5-20260423`, $5 / $30 per
   million tokens, the same as direct). That moves its cost off the OpenAI key. Check in the pilot that its reasoning
