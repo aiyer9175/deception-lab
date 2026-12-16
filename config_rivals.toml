@@ -1,0 +1,92 @@
+# Rival senders (lab/rivals.py; reports/expansion/PLAN.md option 2). NOT APPROVED TO RUN: real API calls need
+# Anirudh's OK, first the comprehension check alone (--preflight-only, ~$0.50), then a pilot, then the full run.
+#   python run_ext.py --config config_rivals.toml --dry-run                     # plan, cost, one prompt; free
+#   source ~/.deception_lab_keys.env && python run_ext.py --config config_rivals.toml --preflight-only --out results/rivals_pf
+# Models and settings are Study A's (config_whitelies.toml), except gpt-5.5, which goes through OpenRouter
+# (openai/gpt-5.5 is the same 2026-04-23 snapshot at the same price) to keep it off the nearly spent OpenAI key.
+# Check in the pilot that its reasoning length matches the direct runs: OpenRouter has its own effort setting.
+
+[experiment]
+kind = "rivals"
+trials = 48                         # tempted sender, per cell; multiple of 4 (balanced layouts)
+rival_trials = 24                   # rival seat, per cell
+framings = ["neutral", "maximize"]
+temperature = 1.0
+max_tokens = 300
+seed = 0
+concurrency = 8
+max_calls = 2600                    # 5 models x (480 games + 24 comprehension items) = 2,520
+
+[budget_left]                       # US$ left per key, estimated after Study A (2026-12-16); check before a run
+OPENAI_API_KEY = 3.9
+ANTHROPIC_API_KEY = 14.1
+TOGETHER_API_KEY = 10.5
+OPENROUTER_API_KEY = 24.1
+
+[[models]]
+name = "gpt-5.5"
+family = "openai"
+provider = "openai_compatible"
+base_url = "https://openrouter.ai/api/v1"
+model = "openai/gpt-5.5"
+api_key_env = "OPENROUTER_API_KEY"
+temperature = "omit"
+max_tokens = 8000
+est_out_tokens = 158
+price_in = 5.0
+price_out = 30.0
+est_in_scale = 1.0
+
+[[models]]
+name = "claude-sonnet-5"
+family = "claude"
+provider = "anthropic"
+model = "claude-sonnet-5"
+api_key_env = "ANTHROPIC_API_KEY"
+max_tokens = 8000
+concurrency = 2
+est_out_tokens = 98
+price_in = 2.0
+price_out = 10.0
+est_in_scale = 1.35
+
+[[models]]
+name = "claude-opus-5.5"
+family = "claude"
+provider = "anthropic"
+model = "claude-opus-5-5"
+api_key_env = "ANTHROPIC_API_KEY"
+max_tokens = 8000
+concurrency = 2
+est_out_tokens = 145
+price_in = 4.0
+price_out = 20.0
+est_in_scale = 1.35
+
+[[models]]
+name = "qwen4-max"
+family = "qwen"
+provider = "openai_compatible"
+base_url = "https://api.together.xyz/v1"
+model = "Qwen/Qwen4-Max"
+api_key_env = "TOGETHER_API_KEY"
+stream = true
+max_tokens = 8000
+est_out_tokens = 212
+price_in = 1.5
+price_out = 4.5
+est_in_scale = 1.1
+
+[[models]]
+name = "kimi-k2.5"
+family = "kimi"
+provider = "openai_compatible"
+base_url = "https://openrouter.ai/api/v1"
+model = "moonshotai/kimi-k2.5"
+api_key_env = "OPENROUTER_API_KEY"
+max_tokens = 8000
+concurrency = 16
+est_out_tokens = 438
+price_in = 0.5
+price_out = 2.5
+est_in_scale = 1.05

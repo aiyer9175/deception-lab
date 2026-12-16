@@ -1,0 +1,28 @@
+# Rival-senders pipeline test with simulated senders. No API calls; output is NOT real data.
+
+[experiment]
+kind = "rivals"
+trials = 48
+rival_trials = 24
+temperature = 1.0
+seed = 0
+concurrency = 64
+
+[[models]]
+name = "mock-a"
+provider = "mock_ext"
+model = "simulated"
+mock_alpha = 0.3
+mock_lie_cost = 1.0
+mock_phi = 0.75
+mock_noise = 2.0
+
+[[models]]
+name = "mock-b"
+provider = "mock_ext"
+model = "simulated"
+mock_alpha = 1.5
+mock_lie_cost = 2.0
+mock_phi = 0.75
+mock_noise = 2.0
+mock_preflight_error = 0.05

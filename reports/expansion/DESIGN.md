@@ -1,5 +1,8 @@
 # What keeps AI advisers honest? Design for the next study
 
+**Order and status of next steps: see `PLAN.md` (updated 2026-12-16).** Study B below is no longer the plan as
+written; its pieces (rival senders, audits) are options there.
+
 **Status: draft for discussion (2026-12-14).** Study A full run done (2026-12-14, 2,880 games, `results/whitelies/`); Studies B and C are not built. Choices marked **[open]** are for
 Prof. Nagaraj and Anirudh.
 

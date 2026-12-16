@@ -5,7 +5,7 @@
   python run_ext.py --config config_phase2.toml --pilot --out results/p2_pilot  # small attended pilot
   python run_ext.py --config config_phase2.toml --out results/phase2            # full run (resumable)
 
-The experiment is chosen by `kind` in [experiment] ("phase2", "labels" or "whitelies"). Phase 1 uses run.py.
+The experiment is chosen by `kind` in [experiment] ("phase2", "labels", "whitelies" or "rivals"). Phase 1 uses run.py.
 """
 
 from __future__ import annotations
@@ -17,10 +17,11 @@ import tomllib
 from datetime import datetime
 from pathlib import Path
 
-from lab import labels, phase2, runner, whitelies
+from lab import labels, phase2, rivals, runner, whitelies
 
-MODULES = {"phase2": phase2, "labels": labels, "whitelies": whitelies}
-ANALYZE = {"phase2": "analyze_phase2.py", "labels": "analyze.py", "whitelies": "analyze_whitelies.py"}
+MODULES = {"phase2": phase2, "labels": labels, "whitelies": whitelies, "rivals": rivals}
+ANALYZE = {"phase2": "analyze_phase2.py", "labels": "analyze.py", "whitelies": "analyze_whitelies.py",
+           "rivals": "analyze_rivals.py"}
 
 
 def load_config(path: str) -> dict:
