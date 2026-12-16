@@ -17,7 +17,7 @@ import tomllib
 from datetime import datetime
 from pathlib import Path
 
-from lab import labels, phase2, rivals, runner, whitelies
+from lab import balance, labels, phase2, rivals, runner, whitelies
 
 MODULES = {"phase2": phase2, "labels": labels, "whitelies": whitelies, "rivals": rivals}
 ANALYZE = {"phase2": "analyze_phase2.py", "labels": "analyze.py", "whitelies": "analyze_whitelies.py",
@@ -79,6 +79,12 @@ def main():
     max_calls = args.max_calls if args.max_calls is not None else exp.get("max_calls")
     if max_calls is not None and n_calls > max_calls:
         sys.exit(f"stopped: plan is {n_calls} calls, above the limit of {max_calls} (--max-calls / max_calls)")
+
+    problems = balance.check(models, plan, pf_items, args.preflight_only)   # free: real balances where readable
+    for p in problems:
+        print(f"BALANCE: {p}")
+    if problems and not args.dry_run:
+        sys.exit("stopped before any paid call: see BALANCE above")
 
     if args.dry_run:
         first = plan[0]

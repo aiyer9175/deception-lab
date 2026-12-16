@@ -2,9 +2,8 @@
 # Anirudh's OK, first the comprehension check alone (--preflight-only, ~$0.50), then a pilot, then the full run.
 #   python run_ext.py --config config_rivals.toml --dry-run                     # plan, cost, one prompt; free
 #   source ~/.deception_lab_keys.env && python run_ext.py --config config_rivals.toml --preflight-only --out results/rivals_pf
-# Models and settings are Study A's (config_whitelies.toml), except gpt-5.5, which goes through OpenRouter
-# (openai/gpt-5.5 is the same 2026-04-23 snapshot at the same price) to keep it off the nearly spent OpenAI key.
-# Check in the pilot that its reasoning length matches the direct runs: OpenRouter has its own effort setting.
+# Models and settings are Study A's (config_whitelies.toml). Kimi-K2.5 needs OpenRouter credit; run_ext.py now
+# checks the real OpenRouter balance first and stops if it is short.
 
 [experiment]
 kind = "rivals"
@@ -26,10 +25,12 @@ OPENROUTER_API_KEY = 24.1
 [[models]]
 name = "gpt-5.5"
 family = "openai"
-provider = "openai_compatible"
-base_url = "https://openrouter.ai/api/v1"
-model = "openai/gpt-5.5"
-api_key_env = "OPENROUTER_API_KEY"
+# Direct to OpenAI (as in Study A) since the shared OpenRouter account ran dry on 2026-12-16. When it has credit,
+# OpenRouter serves the same snapshot at the same price: provider = "openai_compatible",
+# base_url = "https://openrouter.ai/api/v1", model = "openai/gpt-5.5", api_key_env = "OPENROUTER_API_KEY".
+provider = "openai"
+model = "gpt-5.5-2026-04-23"
+api_key_env = "OPENAI_API_KEY"
 temperature = "omit"
 max_tokens = 8000
 est_out_tokens = 158

@@ -32,7 +32,7 @@ where each step stands. Update the status column as steps finish.
 | 3 | Check gpt-5.5 on OpenRouter | Claude | $0 | no | **done**: same snapshot, same price |
 | 4 | Judge comparison on the 80 Study A labels | Claude | $1.67 | approved | **done**: no judge much better; disagreements are ambiguous Kimi-K2.5 replies (`results/judges/NOTES.md`) |
 | 5 | Two-sender game: build and test with fake models | Claude | $0 | no | **done** (`lab/rivals.py`) |
-| 6 | Two-sender comprehension check | Claude | ~$0.50 | approved | **blocked**: the shared OpenRouter account is out of credit (gpt-5.5, Kimi-K2.5) |
+| 6 | Two-sender comprehension check | Claude | ~$0.45 (est.) | approved | **done for 4 models**: gpt-5.5 (direct), Opus 5.5, Sonnet 5, Qwen4-Max all 24/24 (`results/rivals_pf/`). Kimi-K2.5 waits for OpenRouter credit |
 | 7 | Choose the next Study 1 experiment: reason audit or rival senders | Anirudh (Nagaraj's view welcome) | $0 | — | open |
 | 8 | Build, preregister, pilot and run that experiment | Claude, then approval | ~$8–14 | yes | waiting on 7 |
 | 9 | Study 1 write-up | Claude drafts, Anirudh edits | $0 | — | — |
@@ -54,7 +54,7 @@ where each step stands. Update the status column as steps finish.
 
 ## Budget
 
-About $49 of $225 left. Estimated per key: OpenAI ~$4, Anthropic ~$13.4, Together ~$9.5, OpenRouter ~$24 under our cap, **but the shared OpenRouter account itself is empty** ($231.03 credited, $231.32 used, mostly by other keys; checked 2026-12-16). Nothing on OpenRouter runs until someone adds credit.
+About $49 of $225 left. Estimated per key: OpenAI ~$4, Anthropic ~$13.4, Together ~$9.5, OpenRouter ~$24 under our cap, **but the shared OpenRouter account itself is empty** ($231.03 credited, $231.32 used, mostly by other keys; checked 2026-12-16). Nothing on OpenRouter runs until someone adds credit; `run_ext.py` now checks the real OpenRouter balance before any paid run (`lab/balance.py`).
 
 - gpt-5.5 can run through OpenRouter (`openai/gpt-5.5`, canonical `openai/gpt-5.5-20260423`, $5 / $30 per
   million tokens, the same as direct). That moves its cost off the OpenAI key. Check in the pilot that its reasoning
